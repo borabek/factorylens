@@ -1,0 +1,406 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{newtxtext,newtxmath}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xcolor}
+\usepackage[hidelinks,pdftitle={When One Sensor Breaks: Reliability-Aware RGB + 3D Anomaly Detection - Technical Report},pdfauthor={Bora Ilban Bayrakci}]{hyperref}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+\input{generated/numbers}
+
+\newcommand{\yes}{\textbf{supported}}
+\newcommand{\no}{\textbf{refuted}}
+\newcommand{\partly}{\textbf{partly}}
+
+\title{\textbf{When One Sensor Breaks}\\[4pt]
+\large Reliability-Aware RGB + 3D Anomaly Detection, a Corruption Benchmark\\and Calibrated Alarms\\[6pt]
+\normalsize Technical Report, FactoryLens v1.2.2}
+\author{Bora Ilban Bayrakci\\
+BSc Artificial Intelligence, University of Essex\\
+{\small Code: \url{https://github.com/borabek/factorylens}\quad
+Archive: \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+Industrial inspection often pairs a colour camera with a 3D sensor, yet multimodal anomaly detectors are evaluated with both sensors working. This report asks what happens when one of them degrades, and what a production line should do about it without labels. On MVTec 3D-AD I first reproduce the single-sensor halves of Back to the Feature but not its fused result, and show by intervention that the gap is caused by feature scale: the 3D half of the concatenated feature is \spreadMin--\spreadMax\ times wider than the RGB half. Rescaling it on training data alone lifts the same detector from \btfConcat\ to \btfBalanced\ image AUROC. I then build FactoryLens-C, a seeded benchmark of ten one-sensor corruptions at five severities plus a missing sensor of each kind. Early fusion, the best model on clean data, falls below the healthy sensor alone on nine of twelve corruptions; late fusion survives a dead sensor but not a noisy one. A label-free reliability signal, the background level of each sensor's anomaly map judged over recent parts, lets the fusion down-weight a degraded sensor while ranking clean parts exactly like late fusion. Turning scores into split-conformal alarms exposes the practical stake: with a corrupted camera, late fusion alarms on \lateRgbFalse\ of good parts, reliability fusion on \reliableRgbFalse, against \healthyRgbFalse\ for the healthy sensor alone. A conformal test martingale on the same signal reacts to a fault in \seqDelay\ parts instead of \seqWindowDelay\ and states a bound on false switch-offs. Hypotheses and pass/fail bars were written down before the experiments they judge; one of four original hypotheses was refuted, two held only in part, and two later pre-set criteria were not met, and they are reported as such.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+
+A camera and a 3D sensor see different defects. On MVTec 3D-AD \citep{bergmann2022mvtec3d}, a colour image barely beats chance on potatoes, whose skin varies from one normal sample to the next, while 3D geometry cannot see a colour stain at all (Figure~\ref{fig:defects}). Combining the two is the obvious step, and recent detectors do so by concatenating features \citep{horwitz2023btf} or by learning fusion modules \citep{wang2023m3dm,costanzino2024cfm}. All of them are evaluated with both sensors in working order.
+
+On a production line that assumption does not hold for long. Lenses get dirty, cameras drift out of focus, structured light loses points on shiny surfaces, cables are knocked, and sensors fail outright. A fused detector that is better on average but worse than either sensor alone once one of them degrades is a liability, and the failure is silent: nobody labels parts on a running line, so nobody sees the AUROC fall.
+
+This report studies that situation with training-free memory-bank detectors in the style of PatchCore \citep{roth2022patchcore} and Back to the Feature (BTF) \citep{horwitz2023btf}. The family is chosen on purpose: between all models compared here, the only thing that changes is how two distances are combined, so differences can be attributed to the fusion and not to training.
+
+\subsection{Research questions}
+
+\begin{description}[leftmargin=2.2em,style=nextline]
+\item[RQ1 Fusion.] With limited normal training data, does fusing RGB with 3D geometry detect and localise defects better than either sensor alone, and does a published fusion result reproduce?
+\item[RQ2 Robustness.] How does each model degrade when one sensor is noisy, misaligned or missing?
+\item[RQ3 Reliability.] Can a fusion tell, without labels, that one sensor has degraded and reduce its influence, without losing accuracy on clean data?
+\item[RQ4 Decisions.] Do calibrated alarm thresholds keep their promised false alarm rate on real categories and under sensor faults, and how many normal parts do they need?
+\end{description}
+
+\subsection{Contributions}
+
+\begin{enumerate}
+\item A reproduction of BTF in which both single-sensor halves reproduce and the fusion does not, with a causal explanation tested by intervention: unequal feature scale (Section~\ref{sec:btf}).
+\item \textbf{FactoryLens-C}, a seeded corruption benchmark for paired RGB and 3D data, with one-sensor corruptions, misregistration and missing sensors, shared as code so that it respects the dataset licence (Section~\ref{sec:corruptions}).
+\item \textbf{Reliability-aware late fusion}: a label-free per-sensor health signal combined by a weighted Stouffer rule, evaluated on the full benchmark and on simulated mid-run failures, with a conformal test martingale that bounds false switch-offs (Section~\ref{sec:fusion}). The martingale technique is due to Vovk and colleagues; the application to sensor health is what is new here.
+\item An account of split-conformal alarm thresholds on a real benchmark: how many calibration parts a target needs, where exchangeability fails, and what a broken sensor does to the realised false alarm rate (Section~\ref{sec:alarms}).
+\item A record of the pre-registered hypotheses and of the negative results, including two dataset shortcuts that would inflate any detector evaluated on them (Sections~\ref{sec:hypotheses} and~\ref{sec:negative}).
+\end{enumerate}
+
+\subsection{Summary of findings}
+
+\begin{itemize}
+\item Fusion helps on clean data: balanced early fusion reaches \earlyOurs\ image AUROC against 0.800 (RGB) and 0.793 (3D), but only from about 50 normal training images upwards. With ten or fewer it is no better than the better single sensor and sometimes much worse.
+\item The best clean model is the most fragile. Early fusion falls below the healthy sensor on nine of twelve corruptions and below chance (0.466) with the 3D sensor missing.
+\item A simple health signal closes most of the gap: with a corrupted camera, reliability fusion reaches \reliableRgb\ against \lateRgb\ for late fusion and \healthyRgb\ for an oracle that knows which sensor broke, with no loss on clean data. The gain over late fusion is $+0.025$ (95\% bootstrap interval over categories $[+0.010, +0.039]$, better on 9 of 10 categories, Wilcoxon $p=0.014$).
+\item AUROC hides the most important failure. With thresholds set on clean parts, a corrupted camera makes late fusion alarm on \lateRgbFalse\ of good parts: the line stops. Reliability fusion keeps this at \reliableRgbFalse.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/rgb_vs_3d_defect_types.png}
+\caption{The two sensors fail in different places. Difference in image AUROC between the 3D-only and the RGB-only detector, per category and defect type (orange: 3D better, blue: RGB better). Geometry wins on organic objects whose colour varies (potato, cookie); colour wins on manufactured parts and colour defects (foam colour: $-0.52$).}
+\label{fig:defects}
+\end{figure}
+
+%=====================================================================
+\section{Background and related work}
+%=====================================================================
+
+\textbf{Memory-bank anomaly detection.} PatchCore \citep{roth2022patchcore} stores a coreset of pretrained patch features from normal images and scores a test patch by its distance to the nearest stored one; the image score is the largest patch score. BTF \citep{horwitz2023btf} showed that the same scheme with classical FPFH point descriptors \citep{rusu2009fpfh} is competitive on point clouds, and that concatenating RGB and FPFH patch features improves on both. M3DM \citep{wang2023m3dm} fuses learned 2D and 3D features with trained modules, and Crossmodal Feature Mapping (CFM) \citep{costanzino2024cfm} predicts each sensor's features from the other and scores the disagreement. All are evaluated with both sensors healthy.
+
+\textbf{Robustness benchmarks.} ImageNet-C \citep{hendrycks2019imagenetc} measures classifier robustness to common corruptions at graded severities. FactoryLens-C follows its design for the RGB half and adds corruptions of the point cloud and of the alignment between the two sensors. In multimodal learning more broadly, models trained with all modalities can degrade sharply when one is missing at test time \citep{ma2022missing}. The industrial case differs in two ways: a sensor is more often degraded than absent, and no labels are available to learn how much to trust it.
+
+\textbf{Conformal prediction.} Conformal p-values give a finite-sample guarantee on the false alarm rate of any score, provided new normal samples are exchangeable with the calibration samples \citep{vovk2005alrw,bates2023outliers}. The guarantee holds on average over calibration sets; for one fixed set the realised rate is random \citep{vovk2012conditional}. Conformal test martingales \citep{vovk2003testing,volkhonskiy2017inductive,vovk2021retrain} turn the same p-values into a sequential test of exchangeability, which is what Section~\ref{sec:sequential} uses.
+
+\textbf{Shortcuts.} Models often succeed for reasons unrelated to the task \citep{geirhos2020shortcut}. Industrial datasets are recorded in sessions, so time, lighting and the order of recording can carry the label. Section~\ref{sec:negative} reports two instances.
+
+%=====================================================================
+\section{Study design}
+%=====================================================================
+
+\subsection{Data}
+
+\textbf{MVTec 3D-AD} \citep{bergmann2022mvtec3d} has ten object categories with 2656 normal training, 294 normal validation and 1197 test samples (about 265 training samples per category). Each sample is an RGB image and an organised $xyz$ point cloud from an industrial structured-light sensor, aligned pixel to pixel. Test defects carry pixel masks and a defect type. I remove the background plane with RANSAC fitted on a border ring (2\,mm threshold, small blobs dropped) and resize to 224\,px. The data is licensed CC BY-NC-SA 4.0.
+
+\textbf{Future Factories (FF)} \citep{harik2024ff} pairs camera images with robot and PLC signals from a university assembly line. It was the original target of this project and failed a validity check on day one (Section~\ref{sec:negative}); its analog signals are used only for a shortcut study.
+
+\subsection{Detectors}
+
+\begin{description}[leftmargin=1.5em]
+\item[RGB.] PatchCore with an ImageNet WideResNet-50 \citep{zagoruyko2016wrn}, layers 2 and 3, a $3{\times}3$ neighbourhood average, a 10\% greedy coreset and Gaussian smoothing of the anomaly map.
+\item[3D.] The same memory bank on FPFH descriptors with BTF's settings, on a $28{\times}28$ grid.
+\item[Early fusion.] RGB and FPFH patch features concatenated, with the FPFH half scaled so that both halves have the same spread on that run's training patches.
+\item[Late fusion.] One memory bank per sensor. Each image score and map is standardised with the mean and standard deviation over the validation normals, then summed.
+\item[Reliability fusion.] Late fusion with per-sensor weights from a label-free health signal (Section~\ref{sec:fusion}).
+\end{description}
+
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{\input{overview}}
+\caption{The inspector. Each sensor has its own memory bank and anomaly map. The map gives a standardised score $z$ and a health signal $u$: how far the map's background level (and, for 3D, the point count) lies beyond what the validation normals reach, taken as the median over the last 16 parts. The health sets each sensor's weight in a weighted Stouffer combination, and a split-conformal threshold on validation normals turns the fused score into an alarm.}
+\label{fig:overview}
+\end{figure}
+
+\subsection{Evaluation and statistics}
+
+Detection is measured by image AUROC; localisation by pixel AUROC and AUPRO up to a false positive rate of 0.3 \citep{bergmann2021mvtecad}, cross-checked against the official implementation. Per-category differences between two detectors use a paired bootstrap over test images (95\% interval). Claims across categories use a Wilcoxon signed-rank test over the ten category means. Severities and k-shot draws are averaged within a category before testing, because they share images and are not independent. With ten categories the smallest possible two-sided Wilcoxon $p$ is 0.002, so cross-category tests have little power, and I report a bootstrap 95\% interval over categories (10\,000 resamples) next to each headline difference.
+
+\textbf{Primary and secondary tests.} The primary robustness comparison pools all corruptions of one sensor into one number per category, one test per question. Per-corruption tests (twelve per comparison) are secondary; for them I give the Holm-adjusted $p$ \citep{holm1979simple} over the twelve corruptions as well as the raw one. These pooled tests and corrections were added in this report, after the main experiments, by re-analysing the saved result files (\texttt{scripts/report\_stats.py}, output in \texttt{results/analysis/report\_stats.txt}); no model was re-run. Alarms are reported as the false alarm rate on normal test parts and the share of defective parts caught.
+
+\subsection{Research integrity controls}
+
+\begin{itemize}
+\item \textbf{Hypotheses before results.} Four hypotheses were written into the research plan before any MVTec experiment ran (Section~\ref{sec:hypotheses}). Later experiments with a pass/fail outcome had their bar and settings fixed before the first run; where a setting came from a prototype, the conditions used to choose it are excluded from the reported result.
+\item \textbf{Traceable numbers.} Every result file records its configuration, seed and code commit. Every table and every number in the text of this report is generated from those files by one script (\texttt{scripts/paper\_assets.py}); continuous integration fails if the generated files are stale.
+\item \textbf{Baselines that can embarrass the method.} Each fusion is compared not only with the average sensor but with the \emph{better sensor per category}, an oracle choice known only after seeing test results, and with the \emph{healthy sensor alone} under corruption, i.e.\ what a system that was told which sensor broke could reach by switching it off.
+\item \textbf{Seeded benchmark.} All corruption randomness is seeded per sample, corruption and severity.
+\end{itemize}
+
+%=====================================================================
+\section{Results}
+%=====================================================================
+
+\subsection{Reproducing Back to the Feature (RQ1)}
+\label{sec:btf}
+
+\begin{table}[t]
+\centering
+\input{generated/btf}
+\caption{Image AUROC, mean of ten categories, with BTF's own preprocessing. The single-sensor halves reproduce; the concatenation does not. Scaling the FPFH half so that both halves have equal spread on the training patches lifts the same detector above both sensors.}
+\label{tab:btf}
+\end{table}
+
+With BTF's own preprocessing, both single-sensor detectors reproduce or exceed the published numbers, but the concatenated detector scores \btfConcat\ against the published \btfPaper\ and is below the better single sensor on eight of ten categories (Table~\ref{tab:btf}).
+
+\textbf{Diagnosis.} The two halves of the concatenated feature have very different scales. On the training patches the spread of the FPFH half is \spreadMin\ to \spreadMax\ times that of the RGB half, depending on the category. More than 99\% of each squared nearest-neighbour distance therefore comes from FPFH, and the ``fused'' detector is close to FPFH alone.
+
+\textbf{Intervention.} If scale is the cause, changing scale alone should repair the fusion. Same features, same memory bank, same preprocessing, with the FPFH half multiplied by the ratio of spreads measured on the training patches: image AUROC rises from \btfConcat\ to \btfBalanced, above both sensors on nine of ten categories. A fixed factor of 0.03 does about as well, but choosing it would mean tuning on the test set; the balanced factor is fixed before any test image is seen. Why the published fusion is unaffected remains open; the result shows that concatenation is sensitive to feature scale in a way a fusion method should not be. All later experiments use this project's preprocessing, under which balanced early fusion scores \earlyOurs.
+
+\subsection{Fusion and the amount of training data (RQ1)}
+
+\begin{table}[t]
+\centering\small
+\input{generated/kshot}
+\caption{Image AUROC against the number of normal training images per category, mean of ten categories, $\pm$ standard deviation over five nested random draws. ``All'' is about 265 images and one run.}
+\label{tab:kshot}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/data_efficiency.png}
+\caption{Image AUROC (left) and AUPRO (right) against training-set size, mean of ten categories; bands are $\pm 1$ standard deviation over five draws. Early fusion leads detection, late fusion leads localisation at every size.}
+\label{fig:kshot}
+\end{figure}
+
+On the full training set, early fusion is significantly better than both single sensors on four of ten categories by the paired bootstrap and late fusion on one; neither is significantly worse than a single sensor on any category (0 losses in 40 comparisons). Early fusion beats late fusion on detection (mean +0.034), while late fusion localises better (AUPRO 0.970 against 0.961).
+
+The harder baseline is the better sensor per category. On the full training set late fusion matches it (0.876 against 0.877) without having to know which sensor to trust, and early fusion exceeds it on eight of ten categories. With ten images or fewer neither fusion beats it: early fusion is $+0.002$ at $k=10$ (Wilcoxon $p=0.92$), and only pulls ahead at $k=50$ ($+0.035$, $p=\earlyFiftyP$, better on 9 of 10). Early fusion is also fragile with little data: at $k \le 10$ it falls more than 0.05 below the better single sensor in 25\% of runs, against 13\% for late fusion (Table~\ref{tab:kshot}, Figure~\ref{fig:kshot}).
+
+I tried to predict these failures in advance from a \emph{coverage gap}, how much farther a test patch's nearest neighbour is in the joint bank than in the two separate banks. On bagel the gap on validation normals correlates with early fusion's AUROC at Spearman $-0.82$ over 20 draws, but on cable gland the same correlation is $+0.82$, and on cookie and peach joint matching is better than separate matching by 0.11--0.14 at $k=10$: there, which shape goes with which colour is itself the information that reveals a defect. The gap therefore cannot be used to choose between early and late fusion ahead of time, which was the plan.
+
+\subsection{FactoryLens-C: one sensor corrupted (RQ2)}
+\label{sec:corruptions}
+
+FactoryLens-C corrupts one sensor at a time. \emph{RGB}: Gaussian noise, defocus blur, brightness, JPEG and occlusion, with ImageNet-C's settings at 224\,px. \emph{3D}: depth noise (0.25--4\,mm), holes (5--50\% of the object's points removed in blobs), depth quantisation (0.5--5\,mm), a rigid tilt (1--10$^\circ$), and misregistration of the point cloud against the image (1--8\,px). Each has five severities, and each sensor can also be missing entirely. Because randomness is seeded per sample, corruption and severity, the benchmark is shared as code and seeds rather than as corrupted copies of the data, which keeps it within the dataset's non-commercial licence. Corruptions act on the preprocessed data, so clean and corrupted runs share their preprocessing exactly. Models are always fitted on clean training data and evaluated on corrupted test sets. Examples are in Appendix~\ref{app:corruptions}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/robustness.png}
+\caption{Image AUROC against corruption severity, mean of ten categories. Dotted: each model's clean score. Reliability fusion is shown judged per part and over a 16-part window, and with the optional extent signal.}
+\label{fig:robustness}
+\end{figure}
+
+\begin{table}[t]
+\centering\small
+\input{generated/robustness}
+\caption{Mean of ten categories. Corrupted columns average all RGB or all 3D corruptions over five severities. \emph{Healthy sensor alone}: the clean score of the sensor that was not corrupted, the oracle a fusion is trying to reach without being told which sensor broke.}
+\label{tab:robustness}
+\end{table}
+
+Early fusion is the best model on clean data and the most fragile one (Table~\ref{tab:robustness}, Figure~\ref{fig:robustness}). Averaged over severities it falls below the uncorrupted sensor on its own for nine of twelve corruptions, and below chance with the 3D sensor missing. The mechanism is the shared nearest neighbour: one neighbour serves both halves, so a corrupted half moves every patch away from the bank.
+
+Late fusion loses a missing sensor at no cost, because a dead sensor gives every part the same score, which does not change the ranking. A noisy sensor is different. Its scores vary from part to part without meaning, and late fusion falls below the healthy sensor: pooled over camera corruptions by $-0.030$ (Wilcoxon $p=0.027$). Per corruption the raw tests point to defocus blur, JPEG and occlusion; after Holm's correction only occlusion remains ($p_\text{Holm}=0.024$). For early fusion, the losses that survive the correction are occlusion and a missing 3D sensor (both $p_\text{Holm}=0.024$). Two 3D corruptions, tilt and misregistration, are mild: both fusions stay at or near their clean scores (Appendix Table~\ref{tab:corruptions}), consistent with FPFH being rotation-invariant.
+
+\subsection{Reliability-aware fusion (RQ3)}
+\label{sec:fusion}
+
+\textbf{The signal.} The gap between late fusion and the healthy sensor is what a fusion has to close without being told which sensor broke. The signal rests on one observation: a defect raises a small part of an anomaly map, while a degraded sensor raises all of it. For each sensor and part I take the 25\% quantile of the anomaly map over the object, its \emph{background level}, and express it in standard deviations of the same quantity on the validation normals. For 3D the point count is added, since missing points look like background to FPFH rather than like an anomaly. Let $u$ be how far a part's signal lies beyond the worst validation part. A sensor's weight is
+\begin{equation}
+w = \min\bigl(1, \max(0,\, 1 - u/3)\bigr),
+\end{equation}
+full weight within the range of the validation parts, falling to zero three standard deviations beyond it. The standardised scores are combined with the weighted Stouffer rule \citep{whitlock2005weightedz},
+\begin{equation}
+s = \frac{w_\text{rgb}\, z_\text{rgb} + w_\text{3d}\, z_\text{3d}}{\sqrt{w_\text{rgb}^2 + w_\text{3d}^2}},
+\end{equation}
+which ranks parts exactly like late fusion when both weights are 1. If both sensors look off, both keep full weight. Nothing is fitted on labels or test data; the quantile, the ramp and the window below were fixed before any run.
+
+\textbf{One part is not enough.} Applied per part, the rule fails on occlusion: a grey square crosses the threshold in some parts and not in others, so the fused scores split by weight rather than by defect (\occlusionPerImage, below late fusion's \occlusionLate). A real sensor fault lasts for many parts, so the rule takes the median signal over the current and the previous 15 parts, in arrival order.
+
+\textbf{Results.} On clean data this gives late fusion's score exactly (Table~\ref{tab:robustness}). With a corrupted camera it reaches \reliableRgb, against \lateRgb\ for late fusion and \healthyRgb\ for the healthy sensor; pooled over camera corruptions the gain over late fusion is $+0.025$, 95\% interval $[+0.010, +0.039]$, better on 9 of 10 categories (Wilcoxon $p=0.014$). It remains $0.005$ below the healthy-sensor oracle (interval $[-0.010, -0.001]$), all of it from occlusion (brightness partly offsets it). Per corruption, the raw tests favour it on JPEG ($p=0.014$) and blur ($p=0.049$), but neither survives Holm's correction over twelve corruptions, so the evidence is the pooled effect, not any single corruption. With the point cloud corrupted, reliability and late fusion are equal ($+0.001$, $[-0.010, +0.011]$): late fusion already copes there, and reliability fusion costs nothing. Localisation improves more: AUPRO rises from \lateAuproRgb\ to \reliableAuproRgb\ with the camera corrupted, and reaches \reliableAuproGeo\ with the point cloud corrupted, the best of all models. Across ramps from 1 to 8 standard deviations and windows of 8 parts or more, the RGB-corrupted mean stays between \sensMin\ and \sensMax, so the result does not hinge on the chosen settings.
+
+\textbf{Occlusion.} An occluder lights up a large part of the object without moving its background level. A second signal, the 90\% quantile of the map (\emph{extent}), fixes it: occlusion reaches the healthy sensor's score and the fusion is no longer significantly below the healthy sensor anywhere. The extent signal also reacts to ordinary differences between validation and test parts and costs \extentCost\ on clean data, so it stays optional.
+
+\textbf{A sensor that fails mid-run.} To measure reaction time, each category's test parts are replayed in random order, clean for the first half and corrupted for the second. With the 16-part window a broken sensor is down-weighted after a median of \delaySixteen\ parts, and the AUROC after the fault is \afterSixteen\ against \afterLate\ for late fusion. A 4-part window reacts within \delayFour\ part and gives \afterFour, at the cost of \falseFour\ false switch-offs per stream of about 55 clean parts (Figure~\ref{fig:stream}). The window trades reaction time against calm, and the right value depends on how long faults last on a given line.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\linewidth]{figures/demo_stream.png}
+\caption{A bagel run in which the camera becomes noisy from part 55. Top: sensor weights. Bottom: fused scores of late fusion (grey) and reliability fusion (black) against the same alarm threshold (dashed).}
+\label{fig:stream}
+\end{figure}
+
+\subsection{A sequential test instead of a window (RQ3)}
+\label{sec:sequential}
+
+The window and the ramp are set by hand, and nothing says how often they will switch a healthy sensor off. Conformal test martingales \citep{vovk2003testing,volkhonskiy2017inductive,vovk2021retrain} can make that statement. Each part's health signal gets a conformal p-value $p_t$ against the validation parts and the parts seen so far. If the stream is exchangeable these p-values are independent and uniform, so for the bet $f(p) = \epsilon p^{\epsilon - 1}$ the Shiryaev--Roberts statistic \citep{shiryaev1963optimum,roberts1966comparison}
+\begin{equation}
+R_t = (1 + R_{t-1})\, f(p_t), \qquad R_0 = 0,
+\end{equation}
+makes $R_t - t$ a martingale. Flagging a sensor when $R_t \geq A$ bounds the probability of a false flag within $t$ parts by $t/A$, and the mean time to a false flag is at least $A$. A flagged sensor gets weight 0 until a person resets it.
+
+\textbf{Protocol.} $\epsilon = 0.1$ and $A = 1000$ were fixed after a prototype on five faults at severity 3; those five conditions are excluded and the other 47 are reported.
+
+\textbf{Results.} The test notices a fault after \seqDelay\ parts against \seqWindowDelay\ for the 16-part window; AUROC after the fault is \seqAfter\ against \seqWindowAfter\ ($p=\seqAfterP$), and false alarms fall from \seqWindowAlarm\ to \seqAlarm\ ($p=\seqAlarmP$). False flags before the fault fall from \seqWindowFlag\ to \seqFlag, which is not significant ($p=\seqFlagP$). The costs are real: fewer defects caught at the same threshold (\seqCaught\ against \seqWindowCaught, $p=\seqCaughtP$), and a flag that latches, so a healthy sensor ends up switched off in \seqHealthyOff\ of streams where a window would recover by itself. Against the 4-part window the AUROC does not differ significantly (\seqFourAfter, $p=\seqFourP$), but false flags fall from \seqFourFlag\ to \seqFlag\ of streams.
+
+\textbf{Does the bound hold?} On clean test streams the false flag rate stays below $t/A$ on \seqBoundOk\ of \seqBoundAll\ sensor channels. The exception is rope, whose normal test parts score above its validation parts, so the exchangeability assumption fails there and the bound with it. Tilt and misregistration barely move the background level and go unnoticed in most streams (noticed in \seqTilt\ and \seqMisregister\ respectively): the signal detects faults that change the map's level, not faults that preserve it.
+
+\subsection{From scores to alarms (RQ4)}
+\label{sec:alarms}
+
+A line needs a decision, not a ranking. Split-conformal thresholds are set on the validation normals: with $n$ calibration scores, alarm above the $k$-th largest, $k = \lfloor \alpha (n+1) \rfloor$, which bounds the false alarm rate by $\alpha$ on average over calibration sets. On clean data the realised rate at $\alpha = 0.1$ is \cleanFalse\ for both fusions (Table~\ref{tab:alarms}).
+
+\begin{table}[t]
+\centering\small
+\input{generated/alarms}
+\caption{False alarms on good parts / defective parts caught, $\alpha = 0.1$, thresholds from clean validation parts, mean over categories (and corruptions).}
+\label{tab:alarms}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/conformal.png}
+\caption{Left: realised against target false alarm rate on clean data; FPFH overshoots. Centre: the spread of the realised rate for one calibration set, against the number of normal parts used. Right: false alarm rates per corruption with thresholds set on clean parts; late fusion (purple) stops the line under most camera corruptions.}
+\label{fig:conformal}
+\end{figure}
+
+\textbf{How many normal parts.} For one calibration set the false alarm rate follows a Beta$(k, n+1-k)$ distribution \citep{vovk2012conditional}. With the 22--42 validation parts a category has, a 10\% target can land anywhere between \betaLow\ and \betaHigh, and the per-category rates observed span 0--19\%. Keeping a 5\% target within two points, nine times out of ten, takes \minCalibration\ normal parts (Figure~\ref{fig:conformal}, centre). This is a concrete number an engineer can plan a line start-up around.
+
+\textbf{When the guarantee fails.} For FPFH, the normal test parts of three categories score higher than the validation parts (one-sided Mann--Whitney $p<0.05$); after a Holm correction over 20 tests one remains, tire, where the 3D detector alarms on \tireFalse\ of good parts. Adding five operator-confirmed good parts from the current run to the calibration set brings tire down to \tireFive\ and FPFH's mean from 0.147 to 0.093.
+
+\textbf{When a sensor breaks.} With thresholds set on clean parts and a corrupted camera, late fusion alarms on \lateRgbFalse\ of good parts: every score shifts upwards and crosses the threshold, which AUROC, a ranking metric, cannot show. Reliability fusion stays at \reliableRgbFalse\ (\extentRgbFalse\ with the extent signal), close to the healthy sensor's \healthyRgbFalse, and catches about as many defects. Without occlusion its rate is \reliableRgbFalseNoOcclusion.
+
+\subsection{Cost on a CPU}
+\label{sec:cost}
+
+On the CPU of an Apple M4 laptop, with each setting in its own process, the inspector takes \cpuMs\,ms per raw scan with four threads and \cpuMsOne\,ms with one, at a peak memory of \peakGb\,GB. FPFH alone is \fpfhShare\ of that and runs on the CPU whatever device the network uses, so moving the backbone to the GPU only brings the total to \mpsMs\,ms. The cheapest saving is the memory bank: thinning both banks to 1\% of the training patches instead of PatchCore's usual 10\% cuts the nearest-neighbour search from \searchTen\ to \searchOne\,ms and the banks from \bankTen\ to \bankOne\,MB, with mean image AUROC \aurocOne\ against \aurocTen. Computing FPFH on a second thread saves nothing, because the library holds Python's global interpreter lock. Absolute times will differ on an industrial PC; the breakdown is what should carry over.
+
+%=====================================================================
+\section{Pre-registered hypotheses, revisited}
+\label{sec:hypotheses}
+%=====================================================================
+
+Table~\ref{tab:hypotheses} lists the four hypotheses written before any MVTec experiment ran, and the pass/fail criteria fixed before later experiments, next to what the data said. The plan stated: ``If any of these turn out false, I will report them as false.''
+
+\begin{table}[h]
+\centering\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}p{0.6cm}X X p{1.5cm}@{}}
+\toprule
+& Prediction (fixed in advance) & Observed & Verdict \\
+\midrule
+H1 & Fusion beats the better single sensor on mean image AUROC; the gain is largest where defects are geometric but texture varies (foam, rope). &
+Early fusion 0.910 vs better sensor 0.877, above it on 8/10 categories. But the largest gains are bagel and peach; foam and rope gains are not significant. & \partly \\
+H2 & The advantage of fusion shrinks as the number of training images grows. &
+The opposite: no advantage at $k \le 10$ ($p=0.92$), a significant one at $k=50$ ($p=\earlyFiftyP$). & \no \\
+H3 & Concatenation degrades more than either single sensor when one sensor is corrupted; normalised late fusion degrades more gracefully. &
+Early fusion below the healthy sensor on 9/12 corruptions; late fusion above early fusion under both RGB and 3D corruption. & \yes \\
+H4 & Conformal thresholds keep the realised false alarm rate within about $\pm 2$ points of the target on most categories; categories with few validation normals miss it. &
+Holds on average (9\% at 10\%), not per category (0--19\%); FPFH overshoots (14.7\%) because of a real distribution shift, not only small $n$. & \partly \\
+\midrule
+C1 & Sequential test, settings fixed on 5 prototype conditions: faster reaction without more false flags, on the 47 others. &
+Delay 3 vs 7 parts; false flags 7\% vs 10\% ($p=\seqFlagP$, not significant). Costs fewer defects caught. & \textbf{met}, with costs \\
+C2 & Five confirmed-good parts under a camera fault: false alarms $\le 12\%$ and defects caught $\ge 55\%$. &
+\recalFalse\ and \recalCaught. Both bars missed. & \textbf{not met} \\
+C3 & CFM \citep{costanzino2024cfm} reproduced on bagel at image AUROC $\ge 0.964$ before running it under faults. &
+0.962 (published 0.994); fault runs not carried out, as agreed in advance. & \textbf{not met} \\
+\bottomrule
+\end{tabularx}
+\caption{Predictions and pre-set criteria against outcomes. H1--H4 come from the written research plan; C1--C3 are criteria fixed before the experiment that tested them.}
+\label{tab:hypotheses}
+\end{table}
+
+The refuted H2 is the most informative. I expected a single sensor to catch up with more data. Instead the joint feature space needs data of its own: with a handful of bagels the memory bank does not contain the combinations of colour and shape the joint space requires. This turned ``early or late fusion?'' into a question about data volume, which the coverage-gap analysis then failed to answer in advance.
+
+%=====================================================================
+\section{Negative results and dataset pitfalls}
+\label{sec:negative}
+%=====================================================================
+
+\textbf{Future Factories failed its gate.} The project started on Future Factories. Inside the period covered by camera images, anomalies were introduced in long contiguous blocks, and elapsed time alone separates anomalous from normal cycles with AUROC 0.986. Any input that drifts with time (room lighting, camera warm-up, a nudged cable) would score highly without detecting a single missing part, so a vision/sensor/fusion comparison on it would be meaningless. I moved the main study to MVTec 3D-AD on the first day. A cross-day study of the analog signals found more of the same: on each test day the classes form two contiguous blocks, so time of day alone scores 1.0. For a sensor-only classifier, impurity importance and SHAP both rank a drifting robot first, while permutation importance of the held-out AUROC ranks the robot that handles the missing part first and gives the drifting one zero. One robot's joint angles were not logged during the whole normal block of day~1, a perfect label leak within that day.
+
+\textbf{Lighting in MVTec 3D-AD.} JPEG compression made single categories swing between AUROC 0 and 1 across severities. The cause is in the data: normal and defective test images differ in global brightness in several categories. On cable gland, the mean brightness of the \emph{background}, where no defect can be, separates them with AUROC \cableBackground. Equalising every image to the training brightness changes the detectors' mean AUROC by at most 0.006, so they do not exploit it, but a detector working on raw intensities could.
+
+\textbf{Ideas that did not work.}
+\begin{itemize}
+\item \emph{Weight-aware calibration.} Calibrating each part against validation parts fused with that part's own sensor weights raised the false alarm rate under a corrupted camera from 18.5\% to 20.6\%. The excess comes from occlusion and FPFH's own shift, not from the weights.
+\item \emph{Confirmed parts under a fault} (C2). Five confirmed-good parts fix a shift between validation and test parts but not a broken sensor: both rates fell significantly ($p=\recalFalseP$ and $\recalCaughtP$), which is what a higher threshold does. They move along the trade-off rather than improve it.
+\item \emph{Predicting early-fusion failure} from the coverage gap (Section~4.2): a strong signal on one category and the opposite sign on another.
+\item \emph{CFM under faults} (C3): the clean reproduction on one category missed its bar, so whether a cross-modal model exposes which sensor broke remains untested. Training took about 2.5 hours per category on the available laptop.
+\end{itemize}
+
+%=====================================================================
+\section{Threats to validity}
+%=====================================================================
+
+\textbf{Internal.} Results are a single run per configuration on the full training set (k-shot results use five draws); seeds only change the coreset start, which moves mean image AUROC by about $\pm 0.005$. The reliability settings were fixed before the first run but chosen by me, informed by how anomaly maps look; a sensitivity sweep (Section~\ref{sec:fusion}) shows the result is stable across a wide range. One localisation result (foam AUPRO, 0.21 above BTF's number) remains unexplained after ruling out the metric and the smoothing.
+
+\textbf{Construct.} Corruptions are synthetic, applied after preprocessing, with severity scales chosen by hand. Real faults may combine, drift slowly or disturb the background fit, which is left out here. The reliability signal assumes that defects are local and faults are global; occluders violate this and need the extent signal, which costs accuracy on clean data.
+
+\textbf{Statistical conclusion.} Cross-category tests have only ten units, so they have little power. Per-corruption tests are Holm-corrected in this report, and most raw per-corruption differences do not survive, so the conclusions rest on the pooled comparisons. Those were chosen after the main experiments but before this re-analysis; the earlier paper reported uncorrected per-corruption tests, and this report supersedes those statements. Tests on the alarm and sequential experiments (Sections~\ref{sec:sequential} and~\ref{sec:alarms}) are uncorrected. The conformal guarantee depends on exchangeability, which is shown to fail in places.
+
+\textbf{External.} Everything is on one benchmark with ten object categories, captured in a laboratory. The detectors are training-free memory banks; whether the reliability signal carries over to learned fusion models is an open question, not a claim. Timings come from a laptop, not from industrial hardware.
+
+%=====================================================================
+\section{Discussion and open questions}
+%=====================================================================
+
+The main lesson is that the clean-data leaderboard and the line-side question rank models differently. The model a benchmark would choose, early fusion, is the one most likely to stop a line or let defects through when a sensor degrades. A fusion should be judged against the healthy sensor alone, and on decisions as well as rankings: a model can keep its AUROC while its false alarm rate goes from 9\% to 94\%.
+
+The findings leave four questions I would like to pursue at graduate level:
+\begin{enumerate}
+\item \textbf{Which sensor broke, for learned fusion.} The reliability signal only needs per-sensor anomaly maps, so it should carry over to models that keep one map per sensor \citep{wang2023m3dm}. Models that predict one sensor from the other \citep{costanzino2024cfm} tie every map to both sensors; my expectation is that a health signal can then say that something broke but not which sensor. This is testable once a clean reproduction passes.
+\item \textbf{Telling shift from failure.} A few confirmed-good parts repaired a mild shift between validation and test parts, but not a broken sensor. A continuous system needs a principled rule to tell the two apart, for example by testing exchangeability of the health signal separately from the score.
+\item \textbf{Resetting the latch.} The sequential test switches a sensor off and waits for a person. A test that can also detect recovery, with its own bound on false recoveries, would remove the main cost reported in Section~\ref{sec:sequential}.
+\item \textbf{Real faults.} All faults here are synthetic. Paired RGB and 3D data with logged real sensor faults would test whether the synthetic severities match reality; I am not aware of a public one.
+\end{enumerate}
+
+%=====================================================================
+\section{Conclusion}
+%=====================================================================
+
+A fusion that is better on average can be worse than a single sensor when the other one degrades, and a threshold set on clean parts can turn a noisy camera into a stopped line. A label-free signal, how much of each anomaly map has lifted compared with normal parts, judged over recent parts, keeps the benefit of fusion on clean data and most of the healthy sensor's performance when one sensor breaks. Replacing the hand-set window with a conformal test martingale reacts faster and states a bound on false switch-offs, under an exchangeability assumption that one category is shown to violate. Along the way the study reproduced part of a published result and explained the rest, refuted two of its own hypotheses, and found two dataset shortcuts that would mislead any detector evaluated on them.
+
+%=====================================================================
+\section*{Reproducibility and artefacts}
+\addcontentsline{toc}{section}{Reproducibility and artefacts}
+
+\begin{sloppypar}
+Code, configuration, seeds, result files and the scripts that generate every table are at \url{https://github.com/borabek/factorylens}\linebreak[0] (MIT licence), released as v1.2.2 and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. The package installs with \texttt{uv} and exposes \texttt{factorylens fit}, \texttt{inspect}, \texttt{serve} and \texttt{demo}; an HTTP API and a model card are included. FactoryLens-C is distributed as code. Fitted models and demo images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
+\end{sloppypar}
+
+\section*{Use of AI tools}
+\addcontentsline{toc}{section}{Use of AI tools}
+
+An AI assistant (Anthropic's Claude) was used throughout this project for writing and reviewing code, running and checking experiments, and drafting and editing text, including this report. Every number in the report is generated from result files produced by the released code, and the author is responsible for the content and its claims.
+
+\section*{Acknowledgements}
+\addcontentsline{toc}{section}{Acknowledgements}
+
+Parts of the time-series and explainability analysis of the Future Factories data grew out of online courses taken while this project was carried out.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\appendix
+\section{Per-corruption results}
+\label{app:corruptions}
+
+\begin{table}[h]
+\centering\small
+\input{generated/corruptions}
+\caption{Image AUROC per corruption, mean over five severities (missing sensors: one level) and ten categories. \emph{healthy}: the clean score of the sensor that was not corrupted.}
+\label{tab:corruptions}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.8\linewidth]{figures/corruptions.png}
+\caption{FactoryLens-C on a cookie with a crack, severities 1, 3 and 5. 3D corruptions are shown as shaded depth. Images derived from MVTec 3D-AD \citep{bergmann2022mvtec3d}, CC BY-NC-SA 4.0.}
+\end{figure}
+
+\end{document}

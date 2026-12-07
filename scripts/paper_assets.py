@@ -25,6 +25,8 @@ FIGURE_FILES = [
     "data_efficiency.png",
     "corruptions.png",
     "demo_stream.png",
+    "conformal.png",
+    "rgb_vs_3d_defect_types.png",
 ]
 NAMES = {
     "rgb": "RGB",

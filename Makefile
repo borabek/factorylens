@@ -1,4 +1,4 @@
-.PHONY: install lint typecheck test check paper
+.PHONY: install lint typecheck test check paper report
 
 install:
 	uv sync --extra 3d
@@ -20,3 +20,7 @@ check: lint typecheck test
 paper:
 	uv run python scripts/paper_assets.py
 	cd paper && tectonic -X compile main.tex
+
+report:
+	uv run python scripts/paper_assets.py
+	cd paper && tectonic -X compile report.tex

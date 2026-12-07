@@ -1,0 +1,39 @@
+Pooled over corruptions, mean of ten categories, 95% bootstrap interval
+  rgb corrupted, early: 0.710 [0.640, 0.784]
+  rgb corrupted, late: 0.764 [0.679, 0.846]
+  rgb corrupted, reliable_window: 0.788 [0.694, 0.875]
+  rgb corrupted, healthy: 0.793 [0.696, 0.883]
+  rgb corrupted, reliable_window - late: +0.025 [+0.010, +0.039], better on 9/10, Wilcoxon p = 0.014
+  rgb corrupted, reliable_window - healthy: -0.005 [-0.010, -0.001], better on 2/10, Wilcoxon p = 0.064
+  rgb corrupted, late - healthy: -0.030 [-0.046, -0.013], better on 3/10, Wilcoxon p = 0.027
+  rgb corrupted, early - healthy: -0.084 [-0.136, -0.030], better on 2/10, Wilcoxon p = 0.027
+  xyz corrupted, early: 0.690 [0.637, 0.745]
+  xyz corrupted, late: 0.831 [0.770, 0.892]
+  xyz corrupted, reliable_window: 0.832 [0.768, 0.897]
+  xyz corrupted, healthy: 0.800 [0.716, 0.882]
+  xyz corrupted, reliable_window - late: +0.001 [-0.010, +0.011], better on 6/10, Wilcoxon p = 0.557
+  xyz corrupted, reliable_window - healthy: +0.032 [+0.005, +0.066], better on 8/10, Wilcoxon p = 0.064
+  xyz corrupted, late - healthy: +0.031 [-0.005, +0.075], better on 6/10, Wilcoxon p = 0.275
+  xyz corrupted, early - healthy: -0.110 [-0.197, -0.018], better on 2/10, Wilcoxon p = 0.084
+
+Per-corruption Wilcoxon tests with raw p < 0.05, Holm-adjusted over 12
+  reliable_window vs late:
+    jpeg: diff +0.084, p = 0.0137, Holm p = 0.164
+    defocus_blur: diff +0.029, p = 0.0488, Holm p = 0.537
+  reliable_window vs healthy sensor:
+    occlusion: diff -0.048, p = 0.0039, Holm p = 0.047
+    misregister: diff +0.087, p = 0.0371, Holm p = 0.408
+  late vs healthy sensor:
+    occlusion: diff -0.067, p = 0.0020, Holm p = 0.024
+    jpeg: diff -0.084, p = 0.0137, Holm p = 0.151
+    misregister: diff +0.087, p = 0.0371, Holm p = 0.371
+    defocus_blur: diff -0.029, p = 0.0488, Holm p = 0.439
+  early vs healthy sensor:
+    occlusion: diff -0.220, p = 0.0020, Holm p = 0.024
+    xyz_missing: diff -0.334, p = 0.0020, Holm p = 0.024
+    rgb_missing: diff -0.155, p = 0.0059, Holm p = 0.059
+    holes: diff -0.229, p = 0.0059, Holm p = 0.059
+    tilt: diff +0.106, p = 0.0137, Holm p = 0.110
+    depth_noise: diff -0.171, p = 0.0195, Holm p = 0.137
+    jpeg: diff -0.109, p = 0.0273, Holm p = 0.164
+    misregister: diff +0.100, p = 0.0273, Holm p = 0.164

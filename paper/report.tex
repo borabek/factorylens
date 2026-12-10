@@ -24,7 +24,7 @@
 
 \title{\textbf{When One Sensor Breaks}\\[4pt]
 \large Reliability-Aware RGB + 3D Anomaly Detection, a Corruption Benchmark\\and Calibrated Alarms\\[6pt]
-\normalsize Technical Report, FactoryLens v1.2.2}
+\normalsize Technical Report, FactoryLens v1.3.0}
 \author{Bora Ilban Bayrakci\\
 BSc Artificial Intelligence, University of Essex\\
 {\small Code: \url{https://github.com/borabek/factorylens}\quad
@@ -79,6 +79,7 @@ This report studies that situation with training-free memory-bank detectors in t
 \item A simple health signal closes most of the gap: with a corrupted camera, reliability fusion reaches \reliableRgb\ against \lateRgb\ for late fusion and \healthyRgb\ for an oracle that knows which sensor broke, with no loss on clean data. The gain over late fusion is $+0.025$ (95\% bootstrap interval over categories $[+0.010, +0.039]$, better on 9 of 10 categories, Wilcoxon $p=0.014$).
 \item AUROC hides the most important failure. With thresholds set on clean parts, a corrupted camera makes late fusion alarm on \lateRgbFalse\ of good parts: the line stops. Reliability fusion keeps this at \reliableRgbFalse.
 \item A sensor switched off by a test can come back by a test. A pre-registered recovery test raises AUROC after a repair by $+\recGain$ over a latching switch-off ($p=\recGainP$) and keeps false recoveries at \recFalse, below its bound of \recBound.
+\item The fragility of early fusion does not depend on the backbone; the size of the reliability gain does. With a DINO ViT in place of the WideResNet, late fusion already degrades less and the reliability signal adds \bbDinoGain\ ($p=\bbDinoGainP$) instead of \bbWrnGain.
 \end{itemize}
 
 \begin{figure}[t]
@@ -265,6 +266,13 @@ counting from the flag. While the sensor stays broken the values after the flag 
 
 Two limits are worth stating. First, the repaired sensor is let back in on \recRecovered\ of unseen streams against \recSeenRecovered\ on the prototype's conditions. Most of the difference is streams in which a mild fault was never flagged, so there was nothing to undo: the repaired sensor is still switched off at the end of only \recRecBrokenOff\ of streams. Second, the 16-part window, which needs no test at all, matches the repaired-segment AUROC (\recWindowRepaired) and recovers about as often (\recWindowRecovered). What the martingale pair adds is a stated bound in both directions, fewer false flags before the fault (\recFlag\ against \recWindowFlag) and higher AUROC during it (\recFaultAuroc\ against \recWindowFaultAuroc); these comparisons with the window were not pre-registered.
 
+\subsection{Does it depend on the backbone?}
+\label{sec:backbone}
+
+Every RGB result so far uses one ImageNet-supervised WideResNet. To see which conclusions depend on it, I swapped in a self-supervised DINO ViT-S/8 \citep{caron2021dino}, whose 8-pixel patches give the same $28 \times 28$ grid at 224 pixels, and kept everything else fixed. The layer, the last block's patch tokens, was chosen before any run, and the scope was cut for compute alone, to severity 3 of every corruption plus both missing sensors (13 conditions per category). This check was not pre-registered. The comparison uses the same 13 conditions for both backbones.
+
+On clean data the two are close: RGB alone \bbWrnRgb\ against \bbDinoRgb, early fusion \earlyOurs\ against \bbDinoEarly. The fragility of early fusion carries over: it falls below the healthy sensor on \bbDinoBelow\ of 12 corruptions with DINO, against \bbWrnBelow\ with the WideResNet. The benefit of the reliability signal does not carry over in full. With a corrupted camera, DINO's own features degrade less, late fusion already reaches \bbDinoLate\ against \bbWrnLate, and the reliability fusion adds only \bbDinoGain\ on top ($p=\bbDinoGainP$, better on \bbDinoWins\ of 10 categories) against \bbWrnGain\ ($p=\bbWrnGainP$) with the WideResNet. It is still the best model under RGB faults with either backbone (\bbDinoRel\ and \bbWrnRel), but how much it adds depends on how much a backbone loses when its image degrades, and a stronger backbone leaves less to recover.
+
 \subsection{From scores to alarms (RQ4)}
 \label{sec:alarms}
 
@@ -361,7 +369,7 @@ The refuted H2 is the most informative. I expected a single sensor to catch up w
 
 \textbf{Statistical conclusion.} Cross-category tests have only ten units, so they have little power. Per-corruption tests are Holm-corrected in this report, and most raw per-corruption differences do not survive, so the conclusions rest on the pooled comparisons. Those were chosen after the main experiments but before this re-analysis; the earlier paper reported uncorrected per-corruption tests, and this report supersedes those statements. Tests on the alarm and sequential experiments (Sections~\ref{sec:sequential} and~\ref{sec:alarms}) are uncorrected. The conformal guarantee depends on exchangeability, which is shown to fail in places.
 
-\textbf{External.} Everything is on one benchmark with ten object categories, captured in a laboratory. The detectors are training-free memory banks; whether the reliability signal carries over to learned fusion models is an open question, not a claim. Timings come from a laptop, not from industrial hardware.
+\textbf{External.} Everything is on one benchmark with ten object categories, captured in a laboratory. With a DINO backbone the gain of reliability fusion over late fusion shrinks and loses significance (Section~\ref{sec:backbone}), so its size is specific to the backbone. The detectors are training-free memory banks; whether the reliability signal carries over to learned fusion models is an open question, not a claim. Timings come from a laptop, not from industrial hardware.
 
 %=====================================================================
 \section{Discussion and open questions}
@@ -388,7 +396,7 @@ A fusion that is better on average can be worse than a single sensor when the ot
 \addcontentsline{toc}{section}{Reproducibility and artefacts}
 
 \begin{sloppypar}
-Code, configuration, seeds, result files and the scripts that generate every table are at \url{https://github.com/borabek/factorylens}\linebreak[0] (MIT licence), released as v1.2.2 and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. The package installs with \texttt{uv} and exposes \texttt{factorylens fit}, \texttt{inspect}, \texttt{serve} and \texttt{demo}; an HTTP API and a model card are included. FactoryLens-C is distributed as code. Fitted models and demo images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
+Code, configuration, seeds, result files and the scripts that generate every table are at \url{https://github.com/borabek/factorylens}\linebreak[0] (MIT licence), released as v1.3.0 and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. The package installs with \texttt{uv} and exposes \texttt{factorylens fit}, \texttt{inspect}, \texttt{serve} and \texttt{demo}; an HTTP API and a model card are included. FactoryLens-C is distributed as code. Fitted models and demo images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
 \end{sloppypar}
 
 \section*{Acknowledgements}

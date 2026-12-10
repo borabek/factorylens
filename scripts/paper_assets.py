@@ -214,7 +214,7 @@ def numbers() -> None:
         "sensMax": f3(rgb.max()),
     }
     values |= text_numbers() | latency_numbers() | sequential_numbers() | recalibration_numbers()
-    values |= recovery_numbers()
+    values |= recovery_numbers() | backbone_numbers()
     write("numbers", [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in values.items()])
 
 
@@ -353,6 +353,25 @@ def recovery_numbers() -> dict[str, str]:
         "recBrokenOff": pct(latch["broken_off_at_end"]),
         "recRecBrokenOff": pct1(r["broken_off_at_end"]),
     }
+
+
+def backbone_numbers() -> dict[str, str]:
+    """The robustness comparisons with a DINO ViT-S/8 in place of the WideResNet."""
+    t = pd.read_csv(ANALYSIS / "backbone_check.csv").set_index("quantity")
+    out = {}
+    for col, tag in (("wide_resnet50_2", "Wrn"), ("dino_vits8", "Dino")):
+        c = t[col]
+        out |= {
+            f"bb{tag}Rgb": f3(c["rgb none"]),
+            f"bb{tag}Early": f3(c["early none"]),
+            f"bb{tag}Late": f3(c["late rgb"]),
+            f"bb{tag}Rel": f3(c["reliable_window rgb"]),
+            f"bb{tag}Gain": f"{c['reliable_window-late rgb diff']:+.3f}",
+            f"bb{tag}GainP": f"{c['reliable_window-late rgb p']:.3f}",
+            f"bb{tag}Wins": f"{c['reliable_window-late rgb wins']:.0f}",
+            f"bb{tag}Below": f"{c['early below healthy']:.0f}",
+        }
+    return out
 
 
 def text_numbers() -> dict[str, str]:

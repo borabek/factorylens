@@ -1,0 +1,36 @@
+quantity,wide_resnet50_2,dino_vits8
+rgb none,0.8,0.807
+early none,0.9095,0.9154
+late none,0.8759,0.8741
+reliable none,0.8762,0.8706
+reliable_window none,0.8761,0.8742
+rgb rgb,0.5405,0.5805
+early rgb,0.6995,0.7452
+late rgb,0.7511,0.7921
+reliable rgb,0.7644,0.7874
+reliable_window rgb,0.7864,0.8014
+rgb 3d,0.8,0.807
+early 3d,0.6749,0.6835
+late 3d,0.8297,0.8291
+reliable 3d,0.8315,0.834
+reliable_window 3d,0.8333,0.8366
+reliable_window-late rgb diff,0.0353,0.0092
+reliable_window-late rgb p,0.0488,0.2324
+reliable_window-late rgb wins,9.0,7.0
+reliable_window-late rgb n,10.0,10.0
+reliable_window-late 3d diff,0.0036,0.0075
+reliable_window-late 3d p,0.4922,0.0645
+reliable_window-late 3d wins,6.0,8.0
+reliable_window-late 3d n,10.0,10.0
+reliable_window-late clean diff,0.0002,0.0001
+reliable-late rgb diff,0.0133,-0.0047
+reliable-late rgb p,0.8457,0.6953
+reliable-late rgb wins,5.0,5.0
+reliable-late rgb n,10.0,10.0
+reliable-late 3d diff,0.0018,0.005
+reliable-late 3d p,0.8457,0.1934
+reliable-late 3d wins,4.0,7.0
+reliable-late 3d n,10.0,10.0
+reliable-late clean diff,0.0003,-0.0036
+early below healthy,9.0,8.0
+corruptions,12.0,12.0

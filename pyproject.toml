@@ -34,6 +34,9 @@ demo = [
     "gradio>=6.30.0",
     "matplotlib>=3.11.2",
 ]
+dino = [
+    "timm>=1.0",
+]
 
 [dependency-groups]
 analysis = [
@@ -87,7 +90,7 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["torchvision", "torchvision.*", "sklearn", "sklearn.*", "open3d", "open3d.*"]
+module = ["torchvision", "torchvision.*", "sklearn", "sklearn.*", "open3d", "open3d.*", "timm", "timm.*"]
 ignore_missing_imports = true
 
 # CPU-only torch on Linux keeps CI from pulling ~2 GB of CUDA libraries;

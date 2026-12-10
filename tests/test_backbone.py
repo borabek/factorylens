@@ -42,3 +42,23 @@ def test_to_batch():
     batch = to_batch(imgs)
     assert batch.shape == (2, 3, 8, 10) and batch.dtype == torch.float32
     assert batch[0].min() == 1.0 and batch[1].max() == 0.0
+
+
+def test_dino_vit_gives_a_patch_grid():
+    pytest.importorskip("timm")
+    net = Backbone("dino_vits8", layers=("block4", "block12"), pretrained=False)
+    assert len(net.vit.blocks) == 12
+    feats = net(torch.rand(2, 3, 64, 64 + 16))
+    assert {k: tuple(v.shape) for k, v in feats.items()} == {
+        "block4": (2, 384, 8, 10),
+        "block12": (2, 384, 8, 10),
+    }
+    assert not any(p.requires_grad for p in net.parameters())
+
+
+def test_dino_vit_keeps_only_the_blocks_it_needs():
+    pytest.importorskip("timm")
+    net = Backbone("dino_vits8", layers=("block3",), pretrained=False)
+    assert len(net.vit.blocks) == 3
+    with pytest.raises(ValueError, match="unknown layers"):
+        Backbone("dino_vits8", layers=("layer2",), pretrained=False)

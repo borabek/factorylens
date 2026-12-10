@@ -62,3 +62,24 @@ false alarms and defects caught on each segment, and the same numbers per corrup
 
 The five conditions the fault test's settings were prototyped on are marked, and the
 results are reported with and without them.
+
+## Amendment, 2026-12-10, still before any MVTec data
+
+The first unit tests, on synthetic streams (normal values, a fault that shifts them,
+then a repair), showed that the recovery test with epsilon = 0.1 often never fires.
+Repaired values join its reference bag, so only the first few are far below it; after
+that their p-values look ordinary again, and a bet as sharp as epsilon = 0.1 cannot add
+up the short run of evidence. Over 200 synthetic repairs after 37 broken values, with
+A = 1000:
+
+| fault size (sd) | epsilon 0.1 recovered | epsilon 0.3 recovered | epsilon 0.3 median delay |
+|---|---|---|---|
+| 2 | 32% | 100% | 6 |
+| 3 | 56% | 100% | 4 |
+| 5 | 68% | 100% | 3 |
+
+False recoveries on still-broken synthetic streams with epsilon 0.3 were 2%, under the
+3.7% bound. The recovery test therefore uses **epsilon = 0.3**; the fault test keeps
+0.1, and A = 1000 for both. This is the only change; streams, detectors and criteria
+R1-R4 are as above. The choice was made on synthetic data only, which is why it is
+allowed here, and it is reported in the results.

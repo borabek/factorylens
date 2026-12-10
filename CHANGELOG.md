@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 (2026-12-10)
+
+- A sensor switched off by the fault test can come back on its own. `conformal.RecoveryTest` runs a second conformal martingale after a flag, with the null hypothesis reversed (the sensor is still broken), so a false recovery within t parts has probability at most t/A. `conformal.SensorGate` alternates between the two tests. The method and four pass/fail criteria were committed before the test saw any MVTec 3D-AD data (`docs/prereg_recovery.md`), with one recorded amendment made on synthetic data (epsilon 0.3). On streams of clean, corrupted and repaired parts all four criteria are met: AUROC after a repair rises from 0.815 to 0.862 against the latching test (p = 0.002, unseen conditions), the median recovery delay is 4 parts, false recoveries stay at 1.4% against a bound of 5.7%, and AUROC during the fault is unchanged. A 16-part window matches the AUROC after a repair; the tests add stated bounds and fewer false flags. `scripts/recovery_streams.py` reproduces the numbers.
+- DINO ViT backbones for the RGB detector (`--arch dino_vits8` or `dino_vitb8`, with the `dino` extra), and `robustness --severity` to run a subset of FactoryLens-C. With DINO ViT-S/8 at severity 3, early fusion is as fragile as with the WideResNet (below the healthy sensor on 8 of 12 corruptions), but late fusion degrades less under RGB faults and the gain of reliability fusion over it shrinks from +0.035 (p = 0.049) to +0.009 (p = 0.23). The paper and report now say that the size of this gain depends on the backbone. `scripts/backbone_check.py` reproduces the comparison.
+- All 530 robustness conditions were rescored from freshly downloaded data and match the committed results exactly.
+- A PatchCore embedding narrower than `embed_dim` is no longer pooled up to it.
+- The report and paper describe both results, and the report adds a criterion (C4) to its table of pre-set criteria.
+
 ## 1.2.2 (2026-11-02)
 
 - The paper's conclusion said the reliability signal "can sit on top of learned fusion models". That is untested, and for detectors that predict one sensor from the other it probably can't say which sensor broke, because every map depends on both. The paper now says so.

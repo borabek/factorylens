@@ -305,6 +305,10 @@ def run_robustness(args: argparse.Namespace) -> int:
     conditions = robustness.all_conditions()
     if args.corruption:
         conditions = [(n, s) for n, s in conditions if n in args.corruption]
+    if args.severity:
+        # a missing sensor has a single severity and is always kept
+        single = {n for n, c in corruptions.CORRUPTIONS.items() if c.severities == 1}
+        conditions = [(n, s) for n, s in conditions if s in args.severity or n in single]
     for category in args.category or mvtec3d.CATEGORIES:
         robustness.run_category(
             args.root,
@@ -492,6 +496,7 @@ def build_parser() -> argparse.ArgumentParser:
     rb.add_argument("--category", action="append", choices=mvtec3d.CATEGORIES)
     rb.add_argument("--corruption", action="append", choices=list(corruptions.CORRUPTIONS))
     rb.add_argument("--model", action="append", choices=list(robustness.ALL_MODELS))
+    rb.add_argument("--severity", type=int, action="append", choices=range(1, 6))
     rb.add_argument("--scores", default="outputs/scores/robustness")
     rb.add_argument("--seed", type=int, default=0)
     rb.add_argument("--arch", default=PatchCoreConfig.arch, choices=archs())

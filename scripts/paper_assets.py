@@ -214,6 +214,7 @@ def numbers() -> None:
         "sensMax": f3(rgb.max()),
     }
     values |= text_numbers() | latency_numbers() | sequential_numbers() | recalibration_numbers()
+    values |= recovery_numbers() | backbone_numbers()
     write("numbers", [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in values.items()])
 
 
@@ -309,6 +310,68 @@ def sequential_numbers() -> dict[str, str]:
         "seqTilt": pct(corr.loc["tilt", "noticed"]),
         "seqMisregister": pct(corr.loc["misregister", "noticed"]),
     }
+
+
+def recovery_numbers() -> dict[str, str]:
+    """The recovery test (docs/prereg_recovery.md), on conditions the prototype didn't see."""
+    summary = pd.read_csv(ANALYSIS / "recovery_summary.csv")
+    t = summary[~summary["seen"]].set_index("detector")
+    seen = summary[summary["seen"]].set_index("detector")
+    crit = pd.read_csv(ANALYSIS / "recovery_criteria.csv")
+    c = crit[crit["subset"] == "unseen"].set_index(
+        crit[crit["subset"] == "unseen"]["criterion"].str[:2]
+    )
+    ca = crit[crit["subset"] == "all"].set_index(crit[crit["subset"] == "all"]["criterion"].str[:2])
+    r, latch, w = t.loc["recovery"], t.loc["latching"], t.loc["window 16"]
+
+    def pct(x: float) -> str:
+        return f"{100 * x:.0f}\\%"
+
+    def pct1(x: float) -> str:
+        return f"{100 * x:.1f}\\%"
+
+    return {
+        "recRepaired": f3(r["auroc_repaired"]),
+        "recLatchRepaired": f3(latch["auroc_repaired"]),
+        "recWindowRepaired": f3(w["auroc_repaired"]),
+        "recGain": f"{c.loc['R1', 'value']:.3f}",
+        "recGainP": f"{c.loc['R1', 'p']:.3f}",
+        "recGainAll": f"{ca.loc['R1', 'value']:.3f}",
+        "recDelay": f"{c.loc['R2', 'value']:.0f}",
+        "recWindowDelay": f"{w['recovery_delay']:.0f}",
+        "recFalse": pct1(c.loc["R3", "value"]),
+        "recBound": pct1(c.loc["R3", "p"]),
+        "recFault": f"{c.loc['R4', 'value']:+.4f}",
+        "recFaultP": f"{c.loc['R4', 'p']:.2f}",
+        "recRecovered": pct(r["recovered"]),
+        "recSeenRecovered": pct(seen.loc["recovery", "recovered"]),
+        "recWindowRecovered": pct(w["recovered"]),
+        "recFlag": pct1(r["false_flag_before"]),
+        "recWindowFlag": pct1(w["false_flag_before"]),
+        "recFaultAuroc": f3(r["auroc_fault"]),
+        "recWindowFaultAuroc": f3(w["auroc_fault"]),
+        "recBrokenOff": pct(latch["broken_off_at_end"]),
+        "recRecBrokenOff": pct1(r["broken_off_at_end"]),
+    }
+
+
+def backbone_numbers() -> dict[str, str]:
+    """The robustness comparisons with a DINO ViT-S/8 in place of the WideResNet."""
+    t = pd.read_csv(ANALYSIS / "backbone_check.csv").set_index("quantity")
+    out = {}
+    for col, tag in (("wide_resnet50_2", "Wrn"), ("dino_vits8", "Dino")):
+        c = t[col]
+        out |= {
+            f"bb{tag}Rgb": f3(c["rgb none"]),
+            f"bb{tag}Early": f3(c["early none"]),
+            f"bb{tag}Late": f3(c["late rgb"]),
+            f"bb{tag}Rel": f3(c["reliable_window rgb"]),
+            f"bb{tag}Gain": f"{c['reliable_window-late rgb diff']:+.3f}",
+            f"bb{tag}GainP": f"{c['reliable_window-late rgb p']:.3f}",
+            f"bb{tag}Wins": f"{c['reliable_window-late rgb wins']:.0f}",
+            f"bb{tag}Below": f"{c['early below healthy']:.0f}",
+        }
+    return out
 
 
 def text_numbers() -> dict[str, str]:

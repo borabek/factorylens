@@ -1,0 +1,66 @@
+{
+  "config": {
+    "model": "robust_early",
+    "category": "bagel",
+    "corruption": "quantise",
+    "severity": 3,
+    "seed": 0,
+    "k": null,
+    "preprocess": {
+      "size": 224,
+      "threshold": 0.002,
+      "min_component": 0.0002
+    },
+    "rgb": {
+      "arch": "dino_vits8",
+      "layers": [
+        "block12"
+      ],
+      "neighbourhood": 3,
+      "embed_dim": 1024,
+      "coreset_ratio": 0.1,
+      "keep_all_below": 10000,
+      "projection_dim": 128,
+      "blur_sigma": 4.0,
+      "seed": 0,
+      "grid": null,
+      "pad": true,
+      "reweight": false
+    },
+    "fpfh": {
+      "voxel_size": 0.05,
+      "normal_nn": 30,
+      "feature_nn": 100,
+      "grid": 28,
+      "pad": false
+    },
+    "pretrained": true,
+    "corruptions_version": 1,
+    "fpfh_weight_fitted": 0.30781981856773616
+  },
+  "config_hash": "73a2bd88e3ad",
+  "metrics": {
+    "image_auroc": 0.8698347107438016,
+    "image_auroc_ci_low": 0.786144111570248,
+    "image_auroc_ci_high": 0.9349690082644629,
+    "pixel_auroc": 0.9451813905667051,
+    "aupro": 0.7948450427256414
+  },
+  "run": {
+    "time": "2026-12-10T21:19:53+00:00",
+    "git": {
+      "commit": "c7ebc669fee21e07865b8726c56ae55f9b7d1561",
+      "dirty": false
+    },
+    "python": "3.12.15",
+    "platform": "Darwin arm64",
+    "packages": {
+      "factorylens": "1.2.2",
+      "numpy": "2.5.4",
+      "pillow": "12.3.0",
+      "tifffile": "2026.10.15",
+      "torch": "2.14.1",
+      "scikit-learn": "1.9.1"
+    }
+  }
+}

@@ -16,6 +16,7 @@ from pathlib import Path
 from factorylens import __version__, corruptions, experiments, robustness, sweep
 from factorylens.data import cache, ff, mvtec3d, subsets
 from factorylens.models import fpfh
+from factorylens.models.backbone import archs, default_layers
 from factorylens.models.detectors import (
     BTFDetector,
     Detector,
@@ -87,7 +88,7 @@ def data_prepare(args: argparse.Namespace) -> int:
 
 def rgb_run(args: argparse.Namespace) -> int:
     config = PatchCoreConfig(
-        arch=args.arch, layers=tuple(args.layer or PatchCoreConfig.layers), grid=args.grid
+        arch=args.arch, layers=tuple(args.layer or default_layers(args.arch)), grid=args.grid
     )
     for category in args.category or mvtec3d.CATEGORIES:
         for seed in args.seed or [0]:
@@ -304,6 +305,10 @@ def run_robustness(args: argparse.Namespace) -> int:
     conditions = robustness.all_conditions()
     if args.corruption:
         conditions = [(n, s) for n, s in conditions if n in args.corruption]
+    if args.severity:
+        # a missing sensor has a single severity and is always kept
+        single = {n for n, c in corruptions.CORRUPTIONS.items() if c.severities == 1}
+        conditions = [(n, s) for n, s in conditions if s in args.severity or n in single]
     for category in args.category or mvtec3d.CATEGORIES:
         robustness.run_category(
             args.root,
@@ -311,6 +316,11 @@ def run_robustness(args: argparse.Namespace) -> int:
             category,
             conditions=conditions,
             models=tuple(args.model or robustness.ALL_MODELS),
+            config=sweep.SweepConfig(
+                rgb=PatchCoreConfig(
+                    arch=args.arch, layers=tuple(args.layer or default_layers(args.arch))
+                )
+            ),
             seed=args.seed,
             scores_dir=args.scores,
             results_dir=args.results,
@@ -385,8 +395,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--k", type=int, choices=subsets.KS, help="k-shot; default: all training samples"
     )
     run.add_argument("--seed", type=int, action="append")
-    run.add_argument("--arch", default=PatchCoreConfig.arch)
-    run.add_argument("--layer", action="append", help="default: layer2 and layer3")
+    run.add_argument("--arch", default=PatchCoreConfig.arch, choices=archs())
+    run.add_argument("--layer", action="append", help="default: layer2+layer3, or block12 of a ViT")
     run.add_argument("--grid", type=int, help="fixed patch grid side, e.g. 28")
     run.add_argument("--kshot", default=DEFAULT_KSHOT)
     run.add_argument("--results", default="results/rgb")
@@ -486,8 +496,11 @@ def build_parser() -> argparse.ArgumentParser:
     rb.add_argument("--category", action="append", choices=mvtec3d.CATEGORIES)
     rb.add_argument("--corruption", action="append", choices=list(corruptions.CORRUPTIONS))
     rb.add_argument("--model", action="append", choices=list(robustness.ALL_MODELS))
+    rb.add_argument("--severity", type=int, action="append", choices=range(1, 6))
     rb.add_argument("--scores", default="outputs/scores/robustness")
     rb.add_argument("--seed", type=int, default=0)
+    rb.add_argument("--arch", default=PatchCoreConfig.arch, choices=archs())
+    rb.add_argument("--layer", action="append", help="default: layer2+layer3, or block12 of a ViT")
     rb.add_argument("--results", default="results/robustness")
     rb.add_argument("--device")
     rb.set_defaults(func=run_robustness)

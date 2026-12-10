@@ -24,7 +24,7 @@
 
 \title{\textbf{When One Sensor Breaks}\\[4pt]
 \large Reliability-Aware RGB + 3D Anomaly Detection, a Corruption Benchmark\\and Calibrated Alarms\\[6pt]
-\normalsize Technical Report, FactoryLens v1.2.2}
+\normalsize Technical Report, FactoryLens v1.3.0}
 \author{Bora Ilban Bayrakci\\
 BSc Artificial Intelligence, University of Essex\\
 {\small Code: \url{https://github.com/borabek/factorylens}\quad
@@ -36,7 +36,7 @@ Archive: \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764
 
 \begin{abstract}
 \noindent
-Industrial inspection often pairs a colour camera with a 3D sensor, yet multimodal anomaly detectors are evaluated with both sensors working. This report asks what happens when one of them degrades, and what a production line should do about it without labels. On MVTec 3D-AD I first reproduce the single-sensor halves of Back to the Feature but not its fused result, and show by intervention that the gap is caused by feature scale: the 3D half of the concatenated feature is \spreadMin--\spreadMax\ times wider than the RGB half. Rescaling it on training data alone lifts the same detector from \btfConcat\ to \btfBalanced\ image AUROC. I then build FactoryLens-C, a seeded benchmark of ten one-sensor corruptions at five severities plus a missing sensor of each kind. Early fusion, the best model on clean data, falls below the healthy sensor alone on nine of twelve corruptions; late fusion survives a dead sensor but not a noisy one. A label-free reliability signal, the background level of each sensor's anomaly map judged over recent parts, lets the fusion down-weight a degraded sensor while ranking clean parts exactly like late fusion. Turning scores into split-conformal alarms exposes the practical stake: with a corrupted camera, late fusion alarms on \lateRgbFalse\ of good parts, reliability fusion on \reliableRgbFalse, against \healthyRgbFalse\ for the healthy sensor alone. A conformal test martingale on the same signal reacts to a fault in \seqDelay\ parts instead of \seqWindowDelay\ and states a bound on false switch-offs. Hypotheses and pass/fail bars were written down before the experiments they judge; one of four original hypotheses was refuted, two held only in part, and two later pre-set criteria were not met, and they are reported as such.
+Industrial inspection often pairs a colour camera with a 3D sensor, yet multimodal anomaly detectors are evaluated with both sensors working. This report asks what happens when one of them degrades, and what a production line should do about it without labels. On MVTec 3D-AD I first reproduce the single-sensor halves of Back to the Feature but not its fused result, and show by intervention that the gap is caused by feature scale: the 3D half of the concatenated feature is \spreadMin--\spreadMax\ times wider than the RGB half. Rescaling it on training data alone lifts the same detector from \btfConcat\ to \btfBalanced\ image AUROC. I then build FactoryLens-C, a seeded benchmark of ten one-sensor corruptions at five severities plus a missing sensor of each kind. Early fusion, the best model on clean data, falls below the healthy sensor alone on nine of twelve corruptions; late fusion survives a dead sensor but not a noisy one. A label-free reliability signal, the background level of each sensor's anomaly map judged over recent parts, lets the fusion down-weight a degraded sensor while ranking clean parts exactly like late fusion. Turning scores into split-conformal alarms exposes the practical stake: with a corrupted camera, late fusion alarms on \lateRgbFalse\ of good parts, reliability fusion on \reliableRgbFalse, against \healthyRgbFalse\ for the healthy sensor alone. A conformal test martingale on the same signal reacts to a fault in \seqDelay\ parts instead of \seqWindowDelay\ and states a bound on false switch-offs; a second martingale with the null hypothesis reversed lets a repaired sensor back in after a median of \recDelay\ parts, with its own bound on false recoveries. Hypotheses and pass/fail bars were written down before the experiments they judge; one of four original hypotheses was refuted, two held only in part, and of four later pre-set criteria two were met and two were not, and they are reported as such.
 \end{abstract}
 
 \tableofcontents
@@ -66,7 +66,7 @@ This report studies that situation with training-free memory-bank detectors in t
 \begin{enumerate}
 \item A reproduction of BTF in which both single-sensor halves reproduce and the fusion does not, with a causal explanation tested by intervention: unequal feature scale (Section~\ref{sec:btf}).
 \item \textbf{FactoryLens-C}, a seeded corruption benchmark for paired RGB and 3D data, with one-sensor corruptions, misregistration and missing sensors, shared as code so that it respects the dataset licence (Section~\ref{sec:corruptions}).
-\item \textbf{Reliability-aware late fusion}: a label-free per-sensor health signal combined by a weighted Stouffer rule, evaluated on the full benchmark and on simulated mid-run failures, with a conformal test martingale that bounds false switch-offs (Section~\ref{sec:fusion}). The martingale technique is due to Vovk and colleagues; the application to sensor health is what is new here.
+\item \textbf{Reliability-aware late fusion}: a label-free per-sensor health signal combined by a weighted Stouffer rule, evaluated on the full benchmark and on simulated mid-run failures, with a conformal test martingale that bounds false switch-offs and a reversed one that bounds false recoveries (Sections~\ref{sec:fusion} and~\ref{sec:recovery}). The martingale technique is due to Vovk and colleagues; the application to sensor health is what is new here.
 \item An account of split-conformal alarm thresholds on a real benchmark: how many calibration parts a target needs, where exchangeability fails, and what a broken sensor does to the realised false alarm rate (Section~\ref{sec:alarms}).
 \item A record of the pre-registered hypotheses and of the negative results, including two dataset shortcuts that would inflate any detector evaluated on them (Sections~\ref{sec:hypotheses} and~\ref{sec:negative}).
 \end{enumerate}
@@ -78,6 +78,8 @@ This report studies that situation with training-free memory-bank detectors in t
 \item The best clean model is the most fragile. Early fusion falls below the healthy sensor on nine of twelve corruptions and below chance (0.466) with the 3D sensor missing.
 \item A simple health signal closes most of the gap: with a corrupted camera, reliability fusion reaches \reliableRgb\ against \lateRgb\ for late fusion and \healthyRgb\ for an oracle that knows which sensor broke, with no loss on clean data. The gain over late fusion is $+0.025$ (95\% bootstrap interval over categories $[+0.010, +0.039]$, better on 9 of 10 categories, Wilcoxon $p=0.014$).
 \item AUROC hides the most important failure. With thresholds set on clean parts, a corrupted camera makes late fusion alarm on \lateRgbFalse\ of good parts: the line stops. Reliability fusion keeps this at \reliableRgbFalse.
+\item A sensor switched off by a test can come back by a test. A pre-registered recovery test raises AUROC after a repair by $+\recGain$ over a latching switch-off ($p=\recGainP$) and keeps false recoveries at \recFalse, below its bound of \recBound.
+\item The fragility of early fusion does not depend on the backbone; the size of the reliability gain does. With a DINO ViT in place of the WideResNet, late fusion already degrades less and the reliability signal adds \bbDinoGain\ ($p=\bbDinoGainP$) instead of \bbWrnGain.
 \end{itemize}
 
 \begin{figure}[t]
@@ -241,13 +243,35 @@ The window and the ramp are set by hand, and nothing says how often they will sw
 \begin{equation}
 R_t = (1 + R_{t-1})\, f(p_t), \qquad R_0 = 0,
 \end{equation}
-makes $R_t - t$ a martingale. Flagging a sensor when $R_t \geq A$ bounds the probability of a false flag within $t$ parts by $t/A$, and the mean time to a false flag is at least $A$. A flagged sensor gets weight 0 until a person resets it.
+makes $R_t - t$ a martingale. Flagging a sensor when $R_t \geq A$ bounds the probability of a false flag within $t$ parts by $t/A$, and the mean time to a false flag is at least $A$. A flagged sensor gets weight 0 until a person resets it; Section~\ref{sec:recovery} replaces the person with a second test.
 
 \textbf{Protocol.} $\epsilon = 0.1$ and $A = 1000$ were fixed after a prototype on five faults at severity 3; those five conditions are excluded and the other 47 are reported.
 
 \textbf{Results.} The test notices a fault after \seqDelay\ parts against \seqWindowDelay\ for the 16-part window; AUROC after the fault is \seqAfter\ against \seqWindowAfter\ ($p=\seqAfterP$), and false alarms fall from \seqWindowAlarm\ to \seqAlarm\ ($p=\seqAlarmP$). False flags before the fault fall from \seqWindowFlag\ to \seqFlag, which is not significant ($p=\seqFlagP$). The costs are real: fewer defects caught at the same threshold (\seqCaught\ against \seqWindowCaught, $p=\seqCaughtP$), and a flag that latches, so a healthy sensor ends up switched off in \seqHealthyOff\ of streams where a window would recover by itself. Against the 4-part window the AUROC does not differ significantly (\seqFourAfter, $p=\seqFourP$), but false flags fall from \seqFourFlag\ to \seqFlag\ of streams.
 
 \textbf{Does the bound hold?} On clean test streams the false flag rate stays below $t/A$ on \seqBoundOk\ of \seqBoundAll\ sensor channels. The exception is rope, whose normal test parts score above its validation parts, so the exchangeability assumption fails there and the bound with it. Tilt and misregistration barely move the background level and go unnoticed in most streams (noticed in \seqTilt\ and \seqMisregister\ respectively): the signal detects faults that change the map's level, not faults that preserve it.
+
+\subsection{Letting a repaired sensor back in (RQ3)}
+\label{sec:recovery}
+
+The latch is the main cost of the sequential test: a sensor that is repaired, a lens cleaned or a cable re-seated, never comes back on its own. The fix keeps the same tool and reverses the null hypothesis. After a flag, a second conformal test martingale watches the same health signal under the null \emph{the sensor is still broken}. Its reference bag is the health values seen since the flag, and each new value gets the p-value of being small compared with them,
+\begin{equation}
+p_t = \frac{\#\{s < t : h_s < h_t\} + u_t\,(\#\{s < t : h_s = h_t\} + 1)}{t}, \qquad u_t \sim U(0,1),
+\end{equation}
+counting from the flag. While the sensor stays broken the values after the flag are exchangeable, the p-values are uniform, and the same Shiryaev--Roberts statistic bounds a false recovery within $t$ parts by $t/A$. When it crosses $A$ the sensor gets weight 1 again and a fresh fault test starts from the validation values, so the sensor alternates between two tests, each with its own bound.
+
+\textbf{Protocol.} The method, the streams and four pass/fail criteria were committed to the repository on 10 December 2026, before the test had seen any MVTec 3D-AD data (\texttt{docs/prereg\_recovery.md}). Each stream has three equal segments, clean, corrupted and repaired, in 20 random orders per condition, for every corruption and severity on all ten categories. One amendment was made before any real data, and recorded with its reason: on synthetic streams $\epsilon = 0.1$ recovered only a third to two thirds of repairs, because repaired values that join the reference bag dilute the ranks of later ones, so the recovery test uses $\epsilon = 0.3$. The criteria compare it with the latching test: R1, higher AUROC on the repaired segment (Wilcoxon over categories, $p < 0.05$); R2, a median recovery delay of at most 10 parts; R3, a false recovery rate below the mean bound $t/A$ on streams that are never repaired; R4, AUROC during the fault no more than 0.005 below the latching test.
+
+\textbf{Results.} All four criteria are met, on all conditions and on the 47 the earlier prototype did not see. On the unseen conditions the repaired-segment AUROC rises from \recLatchRepaired\ to \recRepaired\ (R1, $+\recGain$, $p=\recGainP$), the median delay is \recDelay\ parts (R2), false recoveries happen in \recFalse\ of flagged streams that are never repaired, against a bound of \recBound\ (R3), and the AUROC during the fault changes by $\recFault$ ($p=\recFaultP$, R4). The latching test leaves the repaired sensor switched off at the end of \recBrokenOff\ of streams.
+
+Two limits are worth stating. First, the repaired sensor is let back in on \recRecovered\ of unseen streams against \recSeenRecovered\ on the prototype's conditions. Most of the difference is streams in which a mild fault was never flagged, so there was nothing to undo: the repaired sensor is still switched off at the end of only \recRecBrokenOff\ of streams. Second, the 16-part window, which needs no test at all, matches the repaired-segment AUROC (\recWindowRepaired) and recovers about as often (\recWindowRecovered). What the martingale pair adds is a stated bound in both directions, fewer false flags before the fault (\recFlag\ against \recWindowFlag) and higher AUROC during it (\recFaultAuroc\ against \recWindowFaultAuroc); these comparisons with the window were not pre-registered.
+
+\subsection{Does it depend on the backbone?}
+\label{sec:backbone}
+
+Every RGB result so far uses one ImageNet-supervised WideResNet. To see which conclusions depend on it, I swapped in a self-supervised DINO ViT-S/8 \citep{caron2021dino}, whose 8-pixel patches give the same $28 \times 28$ grid at 224 pixels, and kept everything else fixed. The layer, the last block's patch tokens, was chosen before any run, and the scope was cut for compute alone, to severity 3 of every corruption plus both missing sensors (13 conditions per category). This check was not pre-registered. The comparison uses the same 13 conditions for both backbones.
+
+On clean data the two are close: RGB alone \bbWrnRgb\ against \bbDinoRgb, early fusion \earlyOurs\ against \bbDinoEarly. The fragility of early fusion carries over: it falls below the healthy sensor on \bbDinoBelow\ of 12 corruptions with DINO, against \bbWrnBelow\ with the WideResNet. The benefit of the reliability signal does not carry over in full. With a corrupted camera, DINO's own features degrade less, late fusion already reaches \bbDinoLate\ against \bbWrnLate, and the reliability fusion adds only \bbDinoGain\ on top ($p=\bbDinoGainP$, better on \bbDinoWins\ of 10 categories) against \bbWrnGain\ ($p=\bbWrnGainP$) with the WideResNet. It is still the best model under RGB faults with either backbone (\bbDinoRel\ and \bbWrnRel), but how much it adds depends on how much a backbone loses when its image degrades, and a stronger backbone leaves less to recover.
 
 \subsection{From scores to alarms (RQ4)}
 \label{sec:alarms}
@@ -308,9 +332,11 @@ C2 & Five confirmed-good parts under a camera fault: false alarms $\le 12\%$ and
 \recalFalse\ and \recalCaught. Both bars missed. & \textbf{not met} \\
 C3 & CFM \citep{costanzino2024cfm} reproduced on bagel at image AUROC $\ge 0.964$ before running it under faults. &
 0.962 (published 0.994); fault runs not carried out, as agreed in advance. & \textbf{not met} \\
+C4 & Recovery test (Section~\ref{sec:recovery}): higher AUROC after a repair than the latching test, median delay $\le 10$ parts, false recoveries within the bound, AUROC during the fault within 0.005. &
+$+\recGain$ ($p=\recGainP$), \recDelay\ parts, \recFalse\ against \recBound, $\recFault$. & \textbf{met} \\
 \bottomrule
 \end{tabularx}
-\caption{Predictions and pre-set criteria against outcomes. H1--H4 come from the written research plan; C1--C3 are criteria fixed before the experiment that tested them.}
+\caption{Predictions and pre-set criteria against outcomes. H1--H4 come from the written research plan; C1--C4 are criteria fixed before the experiment that tested them.}
 \label{tab:hypotheses}
 \end{table}
 
@@ -343,7 +369,7 @@ The refuted H2 is the most informative. I expected a single sensor to catch up w
 
 \textbf{Statistical conclusion.} Cross-category tests have only ten units, so they have little power. Per-corruption tests are Holm-corrected in this report, and most raw per-corruption differences do not survive, so the conclusions rest on the pooled comparisons. Those were chosen after the main experiments but before this re-analysis; the earlier paper reported uncorrected per-corruption tests, and this report supersedes those statements. Tests on the alarm and sequential experiments (Sections~\ref{sec:sequential} and~\ref{sec:alarms}) are uncorrected. The conformal guarantee depends on exchangeability, which is shown to fail in places.
 
-\textbf{External.} Everything is on one benchmark with ten object categories, captured in a laboratory. The detectors are training-free memory banks; whether the reliability signal carries over to learned fusion models is an open question, not a claim. Timings come from a laptop, not from industrial hardware.
+\textbf{External.} Everything is on one benchmark with ten object categories, captured in a laboratory. With a DINO backbone the gain of reliability fusion over late fusion shrinks and loses significance (Section~\ref{sec:backbone}), so its size is specific to the backbone. The detectors are training-free memory banks; whether the reliability signal carries over to learned fusion models is an open question, not a claim. Timings come from a laptop, not from industrial hardware.
 
 %=====================================================================
 \section{Discussion and open questions}
@@ -355,7 +381,7 @@ The findings leave four questions I would like to pursue at graduate level:
 \begin{enumerate}
 \item \textbf{Which sensor broke, for learned fusion.} The reliability signal only needs per-sensor anomaly maps, so it should carry over to models that keep one map per sensor \citep{wang2023m3dm}. Models that predict one sensor from the other \citep{costanzino2024cfm} tie every map to both sensors; my expectation is that a health signal can then say that something broke but not which sensor. This is testable once a clean reproduction passes.
 \item \textbf{Telling shift from failure.} A few confirmed-good parts repaired a mild shift between validation and test parts, but not a broken sensor. A continuous system needs a principled rule to tell the two apart, for example by testing exchangeability of the health signal separately from the score.
-\item \textbf{Resetting the latch.} The sequential test switches a sensor off and waits for a person. A test that can also detect recovery, with its own bound on false recoveries, would remove the main cost reported in Section~\ref{sec:sequential}.
+\item \textbf{Faults that hide.} The recovery test of Section~\ref{sec:recovery} removes the latch, but both tests only see faults that move the background level of the anomaly map. Tilt and misregistration do not, and their repairs are equally invisible. A health signal that also tracks the geometry of the map, not only its level, could close this gap.
 \item \textbf{Real faults.} All faults here are synthetic. Paired RGB and 3D data with logged real sensor faults would test whether the synthetic severities match reality; I am not aware of a public one.
 \end{enumerate}
 
@@ -363,14 +389,14 @@ The findings leave four questions I would like to pursue at graduate level:
 \section{Conclusion}
 %=====================================================================
 
-A fusion that is better on average can be worse than a single sensor when the other one degrades, and a threshold set on clean parts can turn a noisy camera into a stopped line. A label-free signal, how much of each anomaly map has lifted compared with normal parts, judged over recent parts, keeps the benefit of fusion on clean data and most of the healthy sensor's performance when one sensor breaks. Replacing the hand-set window with a conformal test martingale reacts faster and states a bound on false switch-offs, under an exchangeability assumption that one category is shown to violate. Along the way the study reproduced part of a published result and explained the rest, refuted two of its own hypotheses, and found two dataset shortcuts that would mislead any detector evaluated on them.
+A fusion that is better on average can be worse than a single sensor when the other one degrades, and a threshold set on clean parts can turn a noisy camera into a stopped line. A label-free signal, how much of each anomaly map has lifted compared with normal parts, judged over recent parts, keeps the benefit of fusion on clean data and most of the healthy sensor's performance when one sensor breaks. Replacing the hand-set window with a conformal test martingale reacts faster and states a bound on false switch-offs, under an exchangeability assumption that one category is shown to violate; reversing its null hypothesis lets a repaired sensor back in with a bound of its own. Along the way the study reproduced part of a published result and explained the rest, refuted two of its own hypotheses, and found two dataset shortcuts that would mislead any detector evaluated on them.
 
 %=====================================================================
 \section*{Reproducibility and artefacts}
 \addcontentsline{toc}{section}{Reproducibility and artefacts}
 
 \begin{sloppypar}
-Code, configuration, seeds, result files and the scripts that generate every table are at \url{https://github.com/borabek/factorylens}\linebreak[0] (MIT licence), released as v1.2.2 and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. The package installs with \texttt{uv} and exposes \texttt{factorylens fit}, \texttt{inspect}, \texttt{serve} and \texttt{demo}; an HTTP API and a model card are included. FactoryLens-C is distributed as code. Fitted models and demo images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
+Code, configuration, seeds, result files and the scripts that generate every table are at \url{https://github.com/borabek/factorylens}\linebreak[0] (MIT licence), released as v1.3.0 and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. The package installs with \texttt{uv} and exposes \texttt{factorylens fit}, \texttt{inspect}, \texttt{serve} and \texttt{demo}; an HTTP API and a model card are included. FactoryLens-C is distributed as code. Fitted models and demo images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
 \end{sloppypar}
 
 \section*{Acknowledgements}

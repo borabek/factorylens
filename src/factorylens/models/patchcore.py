@@ -37,7 +37,7 @@ class PatchCoreConfig:
     arch: str = "wide_resnet50_2"
     layers: tuple[str, ...] = ("layer2", "layer3")
     neighbourhood: int = 3
-    embed_dim: int | None = 1024  # None keeps every backbone channel
+    embed_dim: int | None = 1024  # None keeps every backbone channel; so does a narrower one
     coreset_ratio: float = 0.1
     keep_all_below: int = 10_000  # banks this small (k-shot) are not thinned
     projection_dim: int = 128
@@ -122,8 +122,8 @@ class PatchCore:
             ]
             x = torch.cat(maps, dim=1).permute(0, 2, 3, 1)  # (B, h, w, C)
             c = x.shape[-1]
-            if self.config.embed_dim is None:
-                out.append(x)
+            if self.config.embed_dim is None or c <= self.config.embed_dim:
+                out.append(x)  # nothing to pool (a DINO ViT has 384 or 768 channels)
                 continue
             if self._pool is None or self._pool.shape[0] != c:
                 self._pool = channel_pooling_matrix(c, self.config.embed_dim).to(self.device)

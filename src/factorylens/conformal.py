@@ -20,6 +20,10 @@ so a betting function that integrates to 1 over [0, 1] has mean 1 on them, and
 the Shiryaev-Roberts statistic R = (1 + R) * bet(p) has R_t - t as a martingale.
 Doob's inequality then bounds a false flag within t values by t / level, and
 the mean time to a false flag is at least `level`.
+
+`RecoveryTest` runs the same test the other way round after a flag: its null is
+that the sensor is still broken, so it bounds letting a broken sensor back in by
+the same t / level. `SensorGate` switches between the two.
 """
 
 from __future__ import annotations
@@ -130,3 +134,90 @@ class FaultTest:
         self.bag.insert(high, value)
         self.flagged = self.statistic >= self.level
         return self.flagged
+
+
+class RecoveryTest:
+    """Says when a flagged stream has gone back to normal.
+
+    The null is that the stream is still broken: the values since the flag stay
+    exchangeable. Each value gets a p-value against those values, with small values
+    as evidence, so a repaired sensor whose health signal drops back shows up as a
+    run of small p-values. Same bound as `FaultTest`: a false recovery within t values
+    has probability at most t / level.
+
+    The default epsilon is 0.3, not 0.1. Repaired values join the bag, so only the
+    first few are much smaller than it; a gentler bet adds up that short run of
+    evidence better (docs/prereg_recovery.md, amendment).
+    """
+
+    def __init__(self, epsilon: float = 0.3, level: float = 1000.0, seed: int = 0) -> None:
+        if not 0 < epsilon < 1:
+            raise ValueError(f"epsilon must be between 0 and 1, got {epsilon}")
+        if level <= 1:
+            raise ValueError(f"level must be above 1, got {level}")
+        self.epsilon, self.level = epsilon, level
+        self.bag: list[float] = []
+        self.statistic = 0.0
+        self.recovered = False
+        self._rng = np.random.default_rng(seed)
+
+    def update(self, value: float) -> bool:
+        """Take the next value; True once the stream looks repaired."""
+        if self.recovered:
+            return True
+        value = float(value)
+        low, high = bisect.bisect_left(self.bag, value), bisect.bisect_right(self.bag, value)
+        ties = high - low + 1
+        p = (low + (1 - self._rng.random()) * ties) / (len(self.bag) + 1)
+        self.statistic = (1 + self.statistic) * bet(p, self.epsilon)
+        self.bag.insert(low, value)
+        self.recovered = self.statistic >= self.level
+        return self.recovered
+
+
+class SensorGate:
+    """A sensor's on/off state from a fault test and, once it is off, a recovery test.
+
+    On: a `FaultTest` against the validation values. Off: a `RecoveryTest` against
+    the values seen since the flag. Each switch starts the other test from scratch,
+    so each direction keeps its own t / level bound.
+    """
+
+    def __init__(
+        self,
+        calibration: np.ndarray | list[float],
+        epsilon: float = 0.1,
+        level: float = 1000.0,
+        seed: int = 0,
+        recovery_epsilon: float = 0.3,
+    ) -> None:
+        self.calibration = list(calibration)
+        self.epsilon, self.level = epsilon, level
+        self.recovery_epsilon = recovery_epsilon
+        self._seeds = np.random.default_rng(seed)
+        self.on = True
+        self.switches = 0
+        self._fault: FaultTest | None = self._new_fault()
+        self._recovery: RecoveryTest | None = None
+
+    def _seed(self) -> int:
+        return int(self._seeds.integers(2**31))
+
+    def _new_fault(self) -> FaultTest:
+        return FaultTest(self.calibration, self.epsilon, self.level, seed=self._seed())
+
+    def update(self, value: float) -> bool:
+        """Take the next value; True while the sensor should be used."""
+        if self.on:
+            assert self._fault is not None
+            if self._fault.update(value):
+                self.on, self.switches = False, self.switches + 1
+                self._fault = None
+                self._recovery = RecoveryTest(self.recovery_epsilon, self.level, seed=self._seed())
+        else:
+            assert self._recovery is not None
+            if self._recovery.update(value):
+                self.on, self.switches = True, self.switches + 1
+                self._recovery = None
+                self._fault = self._new_fault()
+        return self.on

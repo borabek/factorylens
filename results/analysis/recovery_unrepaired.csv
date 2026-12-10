@@ -1,0 +1,5 @@
+seen,detector,flagged,false_recovery,parts_after_flag
+False,latching,0.7426,0.0,41.8441
+False,recovery,0.7389,0.0102,41.8197
+True,latching,1.0,0.0,57.217
+True,recovery,1.0,0.016,57.262

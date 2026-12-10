@@ -126,3 +126,52 @@ def test_fault_test_flag_stays_up_and_settings_are_checked():
         conformal.FaultTest([1.0], epsilon=1.5)
     with pytest.raises(ValueError, match="level"):
         conformal.FaultTest([1.0], level=0.5)
+
+
+def test_recovery_test_p_values_are_uniform_while_still_broken():
+    rng = np.random.default_rng(1)
+    ps = []
+    for seed in range(300):
+        t = conformal.RecoveryTest(level=1e300, seed=seed)
+        for x in rng.normal(size=15):
+            before = t.statistic
+            t.update(x)
+            ps.append(((t.statistic / (1 + before)) / t.epsilon) ** (1 / (t.epsilon - 1)))
+    counts = np.histogram(ps, bins=10, range=(0, 1))[0]
+    assert counts.min() > 0.8 * len(ps) / 10 and counts.max() < 1.2 * len(ps) / 10
+
+
+def test_recovery_test_keeps_its_false_recovery_bound():
+    rng = np.random.default_rng(2)
+    t_max, level = 60, 200
+    runs = 1500
+    false = sum(
+        any(conformal.RecoveryTest(level=level, seed=s).update(x) for x in rng.normal(size=t_max))
+        for s in range(runs)
+    )
+    assert false / runs <= t_max / level
+
+
+def test_recovery_test_notices_a_repair_and_ignores_worse_values():
+    rng = np.random.default_rng(3)
+    t = conformal.RecoveryTest()
+    for x in 20 + rng.normal(size=30):  # still broken
+        assert not t.update(x)
+    delay = next(i for i in range(100) if t.update(rng.normal()))  # repaired
+    assert delay < 10
+    t = conformal.RecoveryTest()
+    assert not any(t.update(20.0 + i) for i in range(300))  # only getting worse
+
+
+def test_sensor_gate_switches_off_and_back_on():
+    rng = np.random.default_rng(4)
+    gate = conformal.SensorGate(rng.normal(size=30))
+    clean = [gate.update(x) for x in rng.normal(size=40)]
+    broken = [gate.update(x) for x in 20 + rng.normal(size=40)]
+    repaired = [gate.update(x) for x in rng.normal(size=40)]
+    assert all(clean)
+    assert not broken[-1] and broken.index(False) < 20
+    assert repaired[-1] and repaired.index(True) < 15
+    assert gate.switches == 2
+    # a fresh fault test runs after the repair, so a second fault is caught again
+    assert not [gate.update(x) for x in 20 + rng.normal(size=40)][-1]

@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When One Sensor Breaks: FactoryLens</title>
+<meta name="description" content="Reliability-aware RGB + 3D anomaly detection, a corruption benchmark for paired sensors, and calibrated alarms with conformal guarantees. Bora Ilban Bayrakci, University of Essex.">
+<meta property="og:title" content="When One Sensor Breaks: FactoryLens">
+<meta property="og:description" content="What a multimodal anomaly detector should do when its camera or 3D sensor degrades on a production line.">
+<meta property="og:image" content="figures/robustness.png">
+<style>
+  :root {
+    --bg: #fcfcfb;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #898781;
+    --rule: #e1e0d9;
+    --accent: #2a78d4;
+    --panel: #f4f3ef;
+    --serif: "Charter", "Iowan Old Style", "Georgia", serif;
+    --sans: system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 17px/1.6 var(--sans);
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 56px 24px 80px; }
+  header { text-align: center; margin-bottom: 40px; }
+  h1 {
+    font: 600 clamp(28px, 4.4vw, 42px)/1.15 var(--serif);
+    letter-spacing: -0.01em; margin: 0 0 12px; text-wrap: balance;
+  }
+  .subtitle { font: 400 19px/1.4 var(--serif); color: var(--ink-2); margin: 0 0 20px; text-wrap: balance; }
+  .author { font-size: 17px; margin: 0; }
+  .affil { color: var(--ink-2); font-size: 15px; margin: 2px 0 24px; }
+  .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+  .links a {
+    display: inline-block; padding: 8px 16px; border-radius: 999px;
+    background: var(--ink); color: var(--bg); text-decoration: none;
+    font-size: 15px; font-weight: 500;
+  }
+  .links a.secondary { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+  .links a:hover { opacity: 0.85; }
+  .links a:focus-visible, a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+  h2 {
+    font: 600 26px/1.25 var(--serif); margin: 56px 0 14px;
+    padding-top: 22px; border-top: 1px solid var(--rule);
+  }
+  h3 { font: 600 19px/1.35 var(--sans); margin: 34px 0 8px; }
+  p { margin: 0 0 14px; }
+  a { color: var(--accent); }
+  .lead { font-size: 19px; line-height: 1.55; }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 28px 0 8px; }
+  .stat { background: var(--panel); border-radius: 10px; padding: 16px 18px; }
+  .stat .num { font: 600 30px/1.1 var(--serif); font-variant-numeric: tabular-nums; }
+  .stat .num small { font-size: 18px; color: var(--muted); font-weight: 400; }
+  .stat .lbl { font-size: 14px; color: var(--ink-2); margin-top: 6px; line-height: 1.4; }
+
+  figure { margin: 22px 0 26px; }
+  figure img { width: 100%; height: auto; display: block; border-radius: 6px; }
+  figure.narrow { max-width: 420px; margin-left: auto; margin-right: auto; }
+  figcaption { font-size: 14px; color: var(--ink-2); margin-top: 8px; line-height: 1.5; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin: 14px 0 8px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--rule); }
+  th { font-weight: 600; color: var(--ink-2); font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.id { font-weight: 600; white-space: nowrap; }
+  .verdict { font-weight: 600; white-space: nowrap; }
+  .yes { color: #1d7a4a; }
+  .part { color: #9a6a00; }
+  .no { color: #b3261e; }
+
+  ul.tight { padding-left: 20px; margin: 0 0 14px; }
+  ul.tight li { margin-bottom: 8px; }
+  pre {
+    background: var(--panel); border-radius: 8px; padding: 14px 16px; overflow-x: auto;
+    font: 13.5px/1.55 var(--mono); margin: 10px 0 16px;
+  }
+  code { font-family: var(--mono); font-size: 0.9em; }
+  .bib { position: relative; }
+  .bib button {
+    position: absolute; top: 10px; right: 10px; font: 500 13px var(--sans);
+    border: 0; border-radius: 6px; padding: 5px 10px; background: var(--ink); color: var(--bg); cursor: pointer;
+  }
+  footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule); font-size: 13.5px; color: var(--ink-2); }
+
+  @media (max-width: 640px) {
+    body { font-size: 16px; }
+    main { padding-top: 36px; }
+    .stats { grid-template-columns: 1fr; }
+    .lead { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>When One Sensor Breaks</h1>
+  <p class="subtitle">Reliability-aware RGB + 3D anomaly detection, a corruption benchmark and calibrated alarms</p>
+  <p class="author">Bora Ilban Bayrakci</p>
+  <p class="affil">University of Essex</p>
+  <nav class="links" aria-label="Project links">
+    <a href="https://github.com/borabek/factorylens/releases/latest/download/factorylens_paper.pdf">Paper (PDF)</a>
+    <a href="https://github.com/borabek/factorylens/releases/latest/download/factorylens_technical_report.pdf">Technical report (PDF)</a>
+    <a href="https://github.com/borabek/factorylens">Code</a>
+    <a class="secondary" href="https://huggingface.co/spaces/bora2005/factorylens">Live demo</a>
+    <a class="secondary" href="https://doi.org/10.5281/zenodo.23764784">DOI</a>
+  </nav>
+</header>
+
+<section aria-labelledby="summary">
+  <h2 id="summary" style="border-top:0;padding-top:0;margin-top:8px">Summary</h2>
+  <p class="lead">Factories increasingly inspect parts with a colour camera and a 3D sensor together. Multimodal anomaly detectors are benchmarked with both sensors working, but on a line lenses get dirty, cameras drift out of focus and depth sensors drop points. This project asks what a fused detector does when one of its two sensors degrades, and how it can notice and react without any labels.</p>
+  <div class="stats">
+    <div class="stat"><div class="num">94% <small>&rarr;</small> 19%</div><div class="lbl">false alarms on good parts with a corrupted camera: late fusion vs. reliability-aware fusion (healthy sensor alone: 15%)</div></div>
+    <div class="stat"><div class="num">3 <small>parts</small></div><div class="lbl">for a conformal test martingale to notice a sensor fault, with a stated bound on false switch-offs</div></div>
+    <div class="stat"><div class="num">4/4</div><div class="lbl">pre-registered criteria met by the test that lets a repaired sensor back in</div></div>
+  </div>
+</section>
+
+<section aria-labelledby="findings">
+  <h2 id="findings">Findings</h2>
+
+  <h3>1. A published fusion result, and why it did not reproduce</h3>
+  <p>Both single-sensor halves of Back to the Feature (Horwitz &amp; Hoshen) reproduce on MVTec 3D-AD; the fused detector does not (0.801 against a published 0.873 image AUROC). An intervention traces the gap to feature scale: the 3D half of the concatenated feature is 12&ndash;47 times wider than the RGB half, so nearest-neighbour distances are almost entirely 3D. Rescaling it on training data alone lifts the same detector to <strong>0.923</strong>, above both sensors on 9 of 10 categories.</p>
+
+  <h3>2. The best model on clean data is the most fragile</h3>
+  <p><strong>FactoryLens-C</strong> is a seeded benchmark of ten one-sensor corruptions at five severities, plus a missing sensor of each kind, shared as code so it respects the dataset licence. Early fusion, the best clean model (0.909), falls below the healthy sensor on its own for 9 of 12 corruptions. Late fusion survives a dead sensor but not a noisy one.</p>
+  <figure>
+    <img src="figures/robustness.png" alt="Image AUROC against corruption severity for eleven corruptions and two missing-sensor conditions; early fusion (green) falls steeply under most corruptions while the reliability fusions stay near the healthy sensor." loading="lazy" width="1950" height="720">
+    <figcaption>Image AUROC (mean of 10 categories) against corruption severity. Dotted lines are clean scores.</figcaption>
+  </figure>
+
+  <h3>3. A label-free health signal per sensor</h3>
+  <p>A broken sensor lifts its whole anomaly map, while a real defect lifts only a small region. Tracking the background level of each sensor's map against normal parts, over recent parts, lets the fusion down-weight a sensor that looks off. It ranks clean parts exactly like late fusion, and under RGB faults it is better than late fusion on 9 of 10 categories (+0.025, 95% bootstrap interval [+0.010, +0.039]).</p>
+  <p>AUROC hides what matters most on a line. With alarm thresholds set by split-conformal calibration on clean parts, a corrupted camera makes late fusion alarm on <strong>94%</strong> of good parts &mdash; the line stops. Reliability-aware fusion stays at <strong>19%</strong>.</p>
+
+  <h3>4. Sequential tests with guarantees, in both directions</h3>
+  <p>The window over recent parts is set by hand, and nothing says how often it will switch a healthy sensor off. A conformal test martingale on the same health signal replaces it: it reacts to a fault in 3 parts instead of 7 and bounds the probability of a false switch-off within <em>t</em> parts by <em>t</em>/<em>A</em>. Its cost was a latch: a repaired sensor never came back.</p>
+  <p>Reversing the null hypothesis (<em>the sensor is still broken</em>) gives a second martingale that lets a repaired sensor back in, with its own bound on false recoveries. The method and four pass/fail criteria were <a href="https://github.com/borabek/factorylens/blob/main/docs/prereg_recovery.md">committed before the test saw any real data</a>. All four were met: AUROC after a repair rises from 0.815 to 0.862 against the latching test (Wilcoxon <em>p</em> = 0.002), the median recovery delay is 4 parts, and false recoveries stay at 1.4% against a bound of 5.7%.</p>
+  <figure>
+    <img src="figures/recovery.png" alt="Left: fused AUROC in the clean, broken and repaired thirds of a stream for three switching rules. Right: share of streams where a healthy sensor is flagged before the fault, and where the repaired sensor is still off at the end." loading="lazy" width="1350" height="510">
+    <figcaption>Streams of clean, corrupted and repaired parts. The latching test leaves the repaired sensor off in 73% of streams; the recovery test in 5%. A simple 16-part window recovers as well but flags a healthy sensor more than twice as often and loses more AUROC during the fault.</figcaption>
+  </figure>
+
+  <h3>5. Which conclusions depend on the backbone</h3>
+  <p>Swapping the ImageNet WideResNet for a self-supervised DINO ViT-S/8 (severity 3 only, not pre-registered) keeps the fragility of early fusion (below the healthy sensor on 8 of 12 corruptions). On those conditions it shrinks the gain of reliability fusion over late fusion from +0.035 (<em>p</em> = 0.049) to +0.009 (<em>p</em> = 0.23): DINO's features degrade less, so there is less to recover. Reliability fusion is still the best model under RGB faults with either backbone, but how much it adds is backbone-specific.</p>
+</section>
+
+<section aria-labelledby="prereg">
+  <h2 id="prereg">Predictions written down first, reported as they came out</h2>
+  <p>Hypotheses H1&ndash;H4 were written before any MVTec experiment; criteria C1&ndash;C4 were fixed before the experiment that tested each one.</p>
+  <table>
+    <thead><tr><th></th><th>Prediction</th><th>Outcome</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td class="id">H1</td><td>Fusion beats the better single sensor; gains largest on foam and rope.</td><td>0.910 vs 0.877, on 8/10 categories; largest gains on bagel and peach instead.</td><td class="verdict part">in part</td></tr>
+      <tr><td class="id">H2</td><td>The advantage of fusion shrinks with more training data.</td><td>The opposite: no advantage at k &le; 10, a significant one at k = 50.</td><td class="verdict no">refuted</td></tr>
+      <tr><td class="id">H3</td><td>Concatenation degrades worst under one-sensor corruption; normalised late fusion more gracefully.</td><td>Early fusion below the healthy sensor on 9/12 corruptions; late fusion above it.</td><td class="verdict yes">held</td></tr>
+      <tr><td class="id">H4</td><td>Conformal thresholds keep false alarms within &plusmn;2 points of target on most categories.</td><td>Holds on average (9% at 10%), not per category (0&ndash;19%).</td><td class="verdict part">in part</td></tr>
+      <tr><td class="id">C1</td><td>Sequential test reacts faster without more false flags.</td><td>3 vs 7 parts; false flags 7% vs 10%; catches fewer defects.</td><td class="verdict yes">met</td></tr>
+      <tr><td class="id">C2</td><td>Five confirmed-good parts repair alarms under a camera fault.</td><td>13.2% false alarms, 52.4% caught; both bars missed.</td><td class="verdict no">not met</td></tr>
+      <tr><td class="id">C3</td><td>A learned fusion model (CFM) reproduces before fault runs.</td><td>0.962 against a bar of 0.964; fault runs not carried out, as agreed.</td><td class="verdict no">not met</td></tr>
+      <tr><td class="id">C4</td><td>Recovery test: better AUROC after repair, fast, within its bound, no cost during the fault.</td><td>+0.046 (<em>p</em> = 0.002), 4 parts, 1.4% vs 5.7%, &minus;0.0008.</td><td class="verdict yes">met</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section aria-labelledby="pitfalls">
+  <h2 id="pitfalls">Dataset pitfalls found along the way</h2>
+  <ul class="tight">
+    <li><strong>A multimodal dataset confounded with time.</strong> In the Future Factories camera period, elapsed time alone separates anomalous from normal cycles with AUROC 0.986, which is why the main study moved to MVTec 3D-AD.</li>
+    <li><strong>Lighting that differs between normal and defective test images.</strong> On cable_gland, the brightness of the background alone separates them perfectly; equalising brightness shows the detectors here do not rely on it.</li>
+    <li><strong>A standard preprocessing threshold that deletes defects.</strong> A 5 mm background cut removes 38% of annotated defect pixels on dowel.</li>
+  </ul>
+</section>
+
+<section aria-labelledby="reproduce">
+  <h2 id="reproduce">Reproduce</h2>
+  <p>Everything runs on a laptop CPU, with seeds, configurations and result files in the repository. All 530 robustness conditions were rescored from freshly downloaded data and matched the committed results exactly.</p>
+<pre><code>git clone https://github.com/borabek/factorylens &amp;&amp; cd factorylens
+uv sync --extra 3d
+uv run factorylens data prepare data/raw/mvtec3d
+uv run factorylens robustness            # FactoryLens-C, all detectors
+uv run python scripts/recovery_streams.py
+make paper report                        # tables and figures from the result files</code></pre>
+</section>
+
+<section aria-labelledby="cite">
+  <h2 id="cite">Cite</h2>
+  <div class="bib">
+    <button type="button" id="copy">Copy</button>
+<pre id="bibtex"><code>@software{ilbanbayrakci2026factorylens,
+  author    = {Ilban Bayrakci, Bora},
+  title     = {{FactoryLens}: reliability-aware {RGB} + {3D} anomaly detection,
+               a corruption benchmark and calibrated alarms},
+  year      = {2026},
+  version   = {1.3.0},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.23764784},
+  url       = {https://github.com/borabek/factorylens}
+}</code></pre>
+  </div>
+</section>
+
+<footer>
+  Code is MIT-licensed. MVTec 3D-AD is distributed by MVTec Software GmbH under CC BY-NC-SA 4.0; figures and models derived from it are shared under the same licence.
+</footer>
+
+</main>
+<script>
+  document.getElementById("copy").addEventListener("click", async (e) => {
+    const text = document.getElementById("bibtex").innerText;
+    try { await navigator.clipboard.writeText(text); e.target.textContent = "Copied"; }
+    catch { e.target.textContent = "Select and copy"; }
+    setTimeout(() => (e.target.textContent = "Copy"), 1600);
+  });
+</script>
+</body>
+</html>

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0 (2026-12-16)
+
+- Follow-up checks of the recovery test, not pre-registered (`scripts/recovery_sensitivity.py`). Results hold for recovery bets 0.2-0.5 and A of 1000 or 10000; the bet ruled out by the amendment (0.1) recovers on only half of flagged streams. A hysteresis rule matches the AUROC after a repair but makes twice the false flags and more than four times the false recoveries, with no bound; a textbook CUSUM flags a healthy sensor in most streams. During a fault, late fusion ranks parts as well, but alarms on 65% of good parts against 20%.
+- The recovery test with the DINO ViT-S/8 backbone (severity 3, `scripts/validation_health.py` for its validation health) meets all four pre-registered criteria again. `recovery_streams.py` gains `--severity` and `--tag`.
+- Growing faults (`scripts/drift_streams.py`, exploratory): a clean half, then severities 1 to 5 in equal blocks. Late fusion's AUROC drops to 0.733 because its scores shift by different amounts within the fault; the test pair keeps 0.795 (p = 0.002) with 17% false alarms against 69%. Hysteresis matches the AUROC with 16% false flags against 6%. `scripts/drift_figure.py` draws one such stream.
+- The faults the sequential test misses, tilt and misregistration, are also the two that leave late fusion's AUROC and false alarm rate at their clean values; across corruptions, detection rate and damage go together (Spearman -0.68, p = 0.014, exploratory).
+- A crossmodal feature-mapping check was planned with stated expectations (`docs/prereg_crossmodal.md`) and stopped after one category: the reimplementation was weaker than either sensor alone, so it could not stand in for the method.
+- A generated table of switching rules on streams (`paper/generated/streams.tex`), used in the report.
+
 ## 1.3.0 (2026-12-10)
 
 - A sensor switched off by the fault test can come back on its own. `conformal.RecoveryTest` runs a second conformal martingale after a flag, with the null hypothesis reversed (the sensor is still broken), so a false recovery within t parts has probability at most t/A. `conformal.SensorGate` alternates between the two tests. The method and four pass/fail criteria were committed before the test saw any MVTec 3D-AD data (`docs/prereg_recovery.md`), with one recorded amendment made on synthetic data (epsilon 0.3). On streams of clean, corrupted and repaired parts all four criteria are met: AUROC after a repair rises from 0.815 to 0.862 against the latching test (p = 0.002, unseen conditions), the median recovery delay is 4 parts, false recoveries stay at 1.4% against a bound of 5.7%, and AUROC during the fault is unchanged. A 16-part window matches the AUROC after a repair; the tests add stated bounds and fewer false flags. `scripts/recovery_streams.py` reproduces the numbers.

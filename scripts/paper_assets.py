@@ -20,6 +20,7 @@ OUT = Path("paper/generated")
 FIGURES = Path("paper/figures")
 ANALYSIS = Path("results/analysis")
 FIGURE_FILES = [
+    "drift_stream.png",
     "robustness.png",
     "fault_stream.png",
     "data_efficiency.png",
@@ -214,7 +215,13 @@ def numbers() -> None:
         "sensMax": f3(rgb.max()),
     }
     values |= text_numbers() | latency_numbers() | sequential_numbers() | recalibration_numbers()
-    values |= recovery_numbers() | backbone_numbers()
+    values |= (
+        recovery_numbers()
+        | backbone_numbers()
+        | followup_numbers()
+        | drift_numbers()
+        | harm_numbers()
+    )
     write("numbers", [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in values.items()])
 
 
@@ -355,6 +362,166 @@ def recovery_numbers() -> dict[str, str]:
     }
 
 
+def followup_numbers() -> dict[str, str]:
+    """Exploratory checks of the recovery test: settings, classical rules, DINO backbone."""
+
+    def pct1(x: float) -> str:
+        return f"{100 * x:.1f}\\%"
+
+    def pct(x: float) -> str:
+        return f"{100 * x:.0f}\\%"
+
+    sens = pd.read_csv(ANALYSIS / "recovery_sensitivity.csv").set_index("detector")
+    pairs = sens[sens.index.str.startswith("pair")]
+    main = pairs.loc["pair e=0.1 r=0.3 A=1000"]
+    usable = pairs[~pairs.index.str.contains("r=0.1 ") & ~pairs.index.str.contains("A=100$")]
+    hyst, cusum = sens.loc["hysteresis k=4"], sens.loc["cusum"]
+    summary = pd.read_csv(ANALYSIS / "recovery_summary.csv")
+    t = summary[~summary["seen"]].set_index("detector")
+
+    def criteria(tag: str) -> pd.DataFrame:
+        c = pd.read_csv(ANALYSIS / f"recovery_criteria{tag}.csv")
+        c = c[c["subset"] == "unseen"]
+        return c.set_index(c["criterion"].str[:2])
+
+    dino, wrn = criteria("_dino"), criteria("_sev3")
+    return {
+        "fuRepairedMin": f3(usable["auroc_repaired"].min()),
+        "fuRepairedMax": f3(usable["auroc_repaired"].max()),
+        "fuLowRecRepaired": f3(pairs.loc["pair e=0.1 r=0.1 A=1000", "auroc_repaired"]),
+        "fuLowRecRecovered": pct(pairs.loc["pair e=0.1 r=0.1 A=1000", "recovered"]),
+        "fuSmallAFlag": pct(pairs.loc["pair e=0.1 r=0.3 A=100", "false_flag_before"]),
+        "fuSmallAFalse": pct(pairs.loc["pair e=0.1 r=0.3 A=100", "false_recovery"]),
+        "fuBoundsHeld": str(int((pairs["false_recovery"] <= pairs["bound"]).sum())),
+        "fuSettings": str(len(pairs)),
+        "fuMainRecovered": pct(main["recovered"]),
+        "fuMainFlag": pct1(main["false_flag_before"]),
+        "fuMainFalse": pct1(main["false_recovery"]),
+        "fuMainAlarm": pct(main["false_alarm_fault"]),
+        "fuHystRepaired": f3(hyst["auroc_repaired"]),
+        "fuHystP": f"{hyst['repaired_vs_main_p']:.2f}",
+        "fuHystFlag": pct1(hyst["false_flag_before"]),
+        "fuHystFalse": pct1(hyst["false_recovery"]),
+        "fuHystAlarm": pct(hyst["false_alarm_fault"]),
+        "fuCusumFlag": pct(cusum["false_flag_before"]),
+        "fuCusumRepaired": f3(cusum["auroc_repaired"]),
+        "fuLateFault": f3(t.loc["late", "auroc_fault"]),
+        "fuLateAlarm": pct(t.loc["late", "false_alarm_fault"]),
+        "fuRecFaultAlarm": pct(t.loc["recovery", "false_alarm_fault"]),
+        "fuDinoGain": f"{dino.loc['R1', 'value']:+.3f}",
+        "fuDinoGainP": f"{dino.loc['R1', 'p']:.3f}",
+        "fuDinoDelay": f"{dino.loc['R2', 'value']:.0f}",
+        "fuDinoFalse": pct1(dino.loc["R3", "value"]),
+        "fuDinoBound": pct1(dino.loc["R3", "p"]),
+        "fuDinoFault": f"{dino.loc['R4', 'value']:+.4f}",
+        "fuWrnSevGain": f"{wrn.loc['R1', 'value']:+.3f}",
+    }
+
+
+def stream_table() -> None:
+    """Switching rules on streams: abrupt fault then repair, and a fault that grows."""
+    rec = pd.read_csv(ANALYSIS / "recovery_summary.csv")
+    rec = rec[~rec["seen"]].set_index("detector")
+    sens = pd.read_csv(ANALYSIS / "recovery_sensitivity.csv").set_index("detector")
+    drift = pd.read_csv(ANALYSIS / "drift_summary.csv")
+    drift = drift[drift["sensor"] == "all"].set_index("detector")
+
+    def pct(x: float) -> str:
+        return "--" if pd.isna(x) else f"{100 * x:.0f}\\%"
+
+    def pct1(x: float) -> str:
+        return "--" if pd.isna(x) else f"{100 * x:.1f}\\%"
+
+    def num(x: float) -> str:
+        return "--" if pd.isna(x) else f3(x)
+
+    rows = {
+        "Late fusion": (rec.loc["late"], None, drift.loc["late"]),
+        "16-part window": (rec.loc["window 16"], None, drift.loc["window 16"]),
+        "Hysteresis, 4 parts": (sens.loc["hysteresis k=4"], "h", drift.loc["hysteresis k=4"]),
+        "Test pair (ours)": (sens.loc["pair e=0.1 r=0.3 A=1000"], "p", drift.loc["test pair"]),
+    }
+    lines = [
+        "\\begin{tabular}{lcccccccc}",
+        "\\toprule",
+        " & \\multicolumn{5}{c}{fault, then repair} & \\multicolumn{3}{c}{growing fault} \\\\",
+        "\\cmidrule(lr){2-6}\\cmidrule(lr){7-9}",
+        " & AUROC & false & AUROC & false & false & AUROC & false & false \\\\",
+        " & fault & alarms & repaired & flags & recov. & & alarms & flags \\\\",
+        "\\midrule",
+    ]
+    for label, (r, kind, d) in rows.items():
+        false_rec = r["false_recovery"] if kind else float("nan")
+        lines.append(
+            f"{label} & {num(r['auroc_fault'])} & {pct(r['false_alarm_fault'])} & "
+            f"{num(r['auroc_repaired'])} & {pct1(r['false_flag_before'])} & {pct1(false_rec)} & "
+            f"{num(d['auroc_drift'])} & {pct(d['false_alarm_drift'])} & "
+            f"{pct1(d['false_flag_before'])} \\\\"
+        )
+    write("streams", [*lines, "\\bottomrule", "\\end{tabular}"])
+
+
+def drift_numbers() -> dict[str, str]:
+    d = pd.read_csv(ANALYSIS / "drift_summary.csv")
+    a = d[d["sensor"] == "all"].set_index("detector")
+    t = pd.read_csv(ANALYSIS / "drift_tests.csv").set_index(["versus", "metric"])
+
+    def pct(x: float) -> str:
+        return f"{100 * x:.0f}\\%"
+
+    return {
+        "drLate": f3(a.loc["late", "auroc_drift"]),
+        "drPair": f3(a.loc["test pair", "auroc_drift"]),
+        "drWindow": f3(a.loc["window 16", "auroc_drift"]),
+        "drHyst": f3(a.loc["hysteresis k=4", "auroc_drift"]),
+        "drLateP": f"{t.loc[('late', 'auroc_drift'), 'p']:.3f}",
+        "drWindowP": f"{t.loc[('window 16', 'auroc_drift'), 'p']:.3f}",
+        "drHystP": f"{t.loc[('hysteresis k=4', 'auroc_drift'), 'p']:.2f}",
+        "drLateAlarm": pct(a.loc["late", "false_alarm_drift"]),
+        "drPairAlarm": pct(a.loc["test pair", "false_alarm_drift"]),
+        "drPairFlag": pct(a.loc["test pair", "false_flag_before"]),
+        "drHystFlag": pct(a.loc["hysteresis k=4", "false_flag_before"]),
+        "drWindowFlag": pct(a.loc["window 16", "false_flag_before"]),
+        "drPairNoticed": pct(a.loc["test pair", "noticed"]),
+        "drPairDelay": f"{a.loc['test pair', 'delay']:.0f}",
+        "drWindowDelay": f"{a.loc['window 16', 'delay']:.0f}",
+        "drRgbNoticed": pct(
+            d.set_index(["sensor", "detector"]).loc[("rgb", "test pair"), "noticed"]
+        ),
+        "drXyzNoticed": pct(
+            d.set_index(["sensor", "detector"]).loc[("xyz", "test pair"), "noticed"]
+        ),
+    }
+
+
+def harm_numbers() -> dict[str, str]:
+    """Do the faults the sequential test misses matter? Detection rate against damage."""
+    from scipy import stats
+
+    seq = pd.read_csv(ANALYSIS / "sequential_corruptions.csv")
+    seq = seq[seq["detector"] == "sequential e=0.1 A=1000"].set_index("corruption")
+    rob = pd.read_csv(ANALYSIS / "robustness_summary.csv")
+    late = rob[rob["model"] == "late"].set_index("corruption")
+    drop = late["mean"] - late["clean"]
+    broken = pd.read_csv(ANALYSIS / "conformal_broken.csv")
+    far = broken[broken["detector"] == "late"].groupby("corruption")["false_alarm"].mean()
+    rho, p = stats.spearmanr(seq["noticed"], drop.loc[seq.index])
+
+    def pct(x: float) -> str:
+        return f"{100 * x:.0f}\\%"
+
+    return {
+        "hideTiltNoticed": pct(seq.loc["tilt", "noticed"]),
+        "hideMisNoticed": pct(seq.loc["misregister", "noticed"]),
+        "hideTiltDrop": f"{drop['tilt']:+.3f}",
+        "hideMisDrop": f"{drop['misregister']:+.3f}",
+        "hideTiltAlarm": pct(far["tilt"]),
+        "hideMisAlarm": pct(far["misregister"]),
+        "hideRho": f"{rho:.2f}",
+        "hideP": f"{p:.3f}",
+    }
+
+
 def backbone_numbers() -> dict[str, str]:
     """The robustness comparisons with a DINO ViT-S/8 in place of the WideResNet."""
     t = pd.read_csv(ANALYSIS / "backbone_check.csv").set_index("quantity")
@@ -444,6 +611,7 @@ def main() -> None:
     sweep_tables()
     robustness_tables()
     alarm_table()
+    stream_table()
     numbers()
     for f in FIGURE_FILES:
         shutil.copy(Path("docs/figures") / f, FIGURES / f)

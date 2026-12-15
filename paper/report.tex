@@ -24,7 +24,7 @@
 
 \title{\textbf{When One Sensor Breaks}\\[4pt]
 \large Reliability-Aware RGB + 3D Anomaly Detection, a Corruption Benchmark\\and Calibrated Alarms\\[6pt]
-\normalsize Technical Report, FactoryLens v1.3.0}
+\normalsize Technical Report, FactoryLens v1.4.0}
 \author{Bora Ilban Bayrakci\\
 BSc Artificial Intelligence, University of Essex\\
 {\small Code: \url{https://github.com/borabek/factorylens}\quad
@@ -78,7 +78,7 @@ This report studies that situation with training-free memory-bank detectors in t
 \item The best clean model is the most fragile. Early fusion falls below the healthy sensor on nine of twelve corruptions and below chance (0.466) with the 3D sensor missing.
 \item A simple health signal closes most of the gap: with a corrupted camera, reliability fusion reaches \reliableRgb\ against \lateRgb\ for late fusion and \healthyRgb\ for an oracle that knows which sensor broke, with no loss on clean data. The gain over late fusion is $+0.025$ (95\% bootstrap interval over categories $[+0.010, +0.039]$, better on 9 of 10 categories, Wilcoxon $p=0.014$).
 \item AUROC hides the most important failure. With thresholds set on clean parts, a corrupted camera makes late fusion alarm on \lateRgbFalse\ of good parts: the line stops. Reliability fusion keeps this at \reliableRgbFalse.
-\item A sensor switched off by a test can come back by a test. A pre-registered recovery test raises AUROC after a repair by $+\recGain$ over a latching switch-off ($p=\recGainP$) and keeps false recoveries at \recFalse, below its bound of \recBound.
+\item A sensor switched off by a test can come back by a test. A pre-registered recovery test raises AUROC after a repair by $+\recGain$ over a latching switch-off ($p=\recGainP$) and keeps false recoveries at \recFalse, below its bound of \recBound. It passes again with a DINO backbone. Against a hysteresis rule it is not better at ranking but makes half the false switch-offs, and when a fault grows gradually it keeps AUROC at \drPair\ where late fusion drops to \drLate.
 \item The fragility of early fusion does not depend on the backbone; the size of the reliability gain does. With a DINO ViT in place of the WideResNet, late fusion already degrades less and the reliability signal adds \bbDinoGain\ ($p=\bbDinoGainP$) instead of \bbWrnGain.
 \end{itemize}
 
@@ -266,6 +266,26 @@ counting from the flag. While the sensor stays broken the values after the flag 
 
 Two limits are worth stating. First, the repaired sensor is let back in on \recRecovered\ of unseen streams against \recSeenRecovered\ on the prototype's conditions. Most of the difference is streams in which a mild fault was never flagged, so there was nothing to undo: the repaired sensor is still switched off at the end of only \recRecBrokenOff\ of streams. Second, the 16-part window, which needs no test at all, matches the repaired-segment AUROC (\recWindowRepaired) and recovers about as often (\recWindowRecovered). What the martingale pair adds is a stated bound in both directions, fewer false flags before the fault (\recFlag\ against \recWindowFlag) and higher AUROC during it (\recFaultAuroc\ against \recWindowFaultAuroc); these comparisons with the window were not pre-registered.
 
+\textbf{Follow-up checks, not pre-registered} (\texttt{scripts/recovery\_sensitivity.py}). Inside a fault segment, switching a sensor off does not rank parts better than plain late fusion (AUROC \recFaultAuroc\ against \fuLateFault): a uniformly corrupted segment shifts all of late fusion's scores together. The difference is in the decision: with thresholds from clean parts, late fusion alarms on \fuLateAlarm\ of good parts during a fault, the test pair on \fuRecFaultAlarm. Varying the settings, with recovery bets $\epsilon_r \in \{0.2, 0.3, 0.5\}$ and $A \in \{10^3, 10^4\}$, or a fault bet of 0.05 or 0.2, keeps the repaired-segment AUROC between \fuRepairedMin\ and \fuRepairedMax. The bet $\epsilon_r = 0.1$ that the amendment ruled out recovers on only \fuLowRecRecovered\ of flagged streams, and $A = 100$ raises false flags to \fuSmallAFlag\ and false recoveries to \fuSmallAFalse; the observed false recovery rate stays within its bound in \fuBoundsHeld\ of \fuSettings\ settings. Two classical rules without a bound serve as baselines. Hysteresis, switching after four parts in a row beyond or within the validation range, matches the repaired AUROC (\fuHystRepaired, $p=\fuHystP$) but switches a healthy sensor off in \fuHystFlag\ of streams against \fuMainFlag, and lets a broken one back in on \fuHystFalse\ against \fuMainFalse. A CUSUM with textbook settings (drift 0.5, $h=5$), standardised on the validation parts, flags a healthy sensor in \fuCusumFlag\ of streams. Finally, with the DINO backbone of Section~\ref{sec:backbone} and the health of its own validation parts (\texttt{scripts/validation\_health.py}), at severity 3 and for missing sensors, all four criteria are met again: $\fuDinoGain$ AUROC after the repair ($p=\fuDinoGainP$, against $\fuWrnSevGain$ for the WideResNet on the same conditions), a median delay of \fuDinoDelay\ parts, \fuDinoFalse\ false recoveries against a bound of \fuDinoBound, and $\fuDinoFault$ during the fault.
+
+\textbf{Faults that grow} (\texttt{scripts/drift\_streams.py}, exploratory). Every stream so far switches from clean to corrupted at once. On a line a fault can also creep in. Here the first half of each stream is clean and the second half steps through severities 1 to 5 in equal blocks. Late fusion's scores now shift by different amounts within the fault, so good parts at a high severity outrank defective parts at a low one (Figure~\ref{fig:drift}), and its AUROC over the fault drops to \drLate, against \drPair\ for the test pair ($p=\drLateP$) and \drWindow\ for the 16-part window ($p=\drWindowP$), with false alarms at \drLateAlarm\ against \drPairAlarm. Here switching a sensor off improves the ranking as well as the decision. Hysteresis again matches the AUROC (\drHyst, $p=\drHystP$) with more false flags before the fault (\drHystFlag\ against \drPairFlag). The pair notices a growing camera fault in \drRgbNoticed\ of streams, mostly within the first block, but a growing 3D fault in only \drXyzNoticed. Table~\ref{tab:streams} collects the switching rules on both kinds of stream.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/drift_stream.png}
+\caption{A growing camera fault on bagel (Gaussian noise, severities 1 to 5 in the shaded blocks). Top: the camera's weight under the test pair. Bottom: fused scores relative to each rule's own conformal threshold (dashed); x marks defective parts. The first order drawn had a false flag before the fault, one of the \drPairFlag\ of such streams, so the figure shows the first order without one.}
+\label{fig:drift}
+\end{figure}
+
+\begin{table}[t]
+\centering\small\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{\input{generated/streams}}
+\caption{Switching rules on streams, conditions not used to set the tests, mean of ten categories. \emph{Fault, then repair}: clean, corrupted and repaired thirds; false flags switch a healthy sensor off before the fault, false recoveries let a broken sensor back in on streams that are never repaired. \emph{Growing fault}: clean half, then severities 1 to 5. Thresholds from clean validation parts, $\alpha=0.1$. Only the comparison with the latching test was pre-registered.}
+\label{tab:streams}
+\end{table}
+
+\textbf{A learned detector.} Every detector here keeps one map per sensor. Whether the health signal carries over to crossmodal feature mapping \citep{costanzino2024cfm}, where every map depends on both sensors, was to be checked with expectations stated in advance (\texttt{docs/prereg\_crossmodal.md}). A reimplementation on this project's features reached a clean image AUROC of only 0.700 on the first category, below the 3D detector alone (0.845), so it could not stand in for the method and the check was stopped there. It needs the original code and features.
+
 \subsection{Does it depend on the backbone?}
 \label{sec:backbone}
 
@@ -381,7 +401,7 @@ The findings leave four questions I would like to pursue at graduate level:
 \begin{enumerate}
 \item \textbf{Which sensor broke, for learned fusion.} The reliability signal only needs per-sensor anomaly maps, so it should carry over to models that keep one map per sensor \citep{wang2023m3dm}. Models that predict one sensor from the other \citep{costanzino2024cfm} tie every map to both sensors; my expectation is that a health signal can then say that something broke but not which sensor. This is testable once a clean reproduction passes.
 \item \textbf{Telling shift from failure.} A few confirmed-good parts repaired a mild shift between validation and test parts, but not a broken sensor. A continuous system needs a principled rule to tell the two apart, for example by testing exchangeability of the health signal separately from the score.
-\item \textbf{Faults that hide.} The recovery test of Section~\ref{sec:recovery} removes the latch, but both tests only see faults that move the background level of the anomaly map. Tilt and misregistration do not, and their repairs are equally invisible. A health signal that also tracks the geometry of the map, not only its level, could close this gap.
+\item \textbf{Faults that hide.} The recovery test of Section~\ref{sec:recovery} removes the latch, but both tests only see faults that move the background level of the anomaly map. Tilt and misregistration do not, and their repairs are equally invisible. In this benchmark they are also harmless to late fusion (AUROC $\hideTiltDrop$ and $\hideMisDrop$, false alarms \hideTiltAlarm\ and \hideMisAlarm\ against a 10\% target), and across corruptions the test notices a fault more often the more it lowers late fusion's AUROC (Spearman $\rho=\hideRho$, $p=\hideP$, exploratory); a geometric fault that does matter could still hide. A health signal that also tracks the geometry of the map, not only its level, could close this gap.
 \item \textbf{Real faults.} All faults here are synthetic. Paired RGB and 3D data with logged real sensor faults would test whether the synthetic severities match reality; I am not aware of a public one.
 \end{enumerate}
 
@@ -396,7 +416,7 @@ A fusion that is better on average can be worse than a single sensor when the ot
 \addcontentsline{toc}{section}{Reproducibility and artefacts}
 
 \begin{sloppypar}
-Code, configuration, seeds, result files and the scripts that generate every table are at \url{https://github.com/borabek/factorylens}\linebreak[0] (MIT licence), released as v1.3.0 and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. The package installs with \texttt{uv} and exposes \texttt{factorylens fit}, \texttt{inspect}, \texttt{serve} and \texttt{demo}; an HTTP API and a model card are included. FactoryLens-C is distributed as code. Fitted models and demo images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
+Code, configuration, seeds, result files and the scripts that generate every table are at \url{https://github.com/borabek/factorylens}\linebreak[0] (MIT licence), released as v1.4.0 and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. The package installs with \texttt{uv} and exposes \texttt{factorylens fit}, \texttt{inspect}, \texttt{serve} and \texttt{demo}; an HTTP API and a model card are included. FactoryLens-C is distributed as code. Fitted models and demo images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
 \end{sloppypar}
 
 \section*{Acknowledgements}

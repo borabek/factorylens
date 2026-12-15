@@ -129,7 +129,9 @@ def unrepaired_row(s: dict, onset: int, sensor: str, result: tuple) -> dict:
     }
 
 
-def run(scores: Path, health: pd.DataFrame, seeds: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+def run(
+    scores: Path, health: pd.DataFrame, seeds: int, severity: int | None = None
+) -> tuple[pd.DataFrame, pd.DataFrame]:
     repaired, unrepaired = [], []
     for category in CATEGORIES:
         clean = dict(np.load(scores / f"{category}_clean0_s0.npz"))
@@ -144,14 +146,17 @@ def run(scores: Path, health: pd.DataFrame, seeds: int) -> tuple[pd.DataFrame, p
             "late": conformal.threshold(zr_v + zg_v, ALPHA),
         }
         for name, c in corruptions.CORRUPTIONS.items():
-            for severity in range(1, c.severities + 1):
-                bad = dict(np.load(scores / f"{category}_{name}{severity}_s0.npz"))
+            levels = (
+                range(1, c.severities + 1) if severity is None else [min(severity, c.severities)]
+            )
+            for level in levels:
+                bad = dict(np.load(scores / f"{category}_{name}{level}_s0.npz"))
                 key = {
                     "category": category,
                     "corruption": name,
-                    "severity": severity,
+                    "severity": level,
                     "sensor": c.sensor,
-                    "seen": name in SEEN and severity == 3,
+                    "seen": name in SEEN and level == 3,
                 }
                 for seed in range(seeds):
                     for repair, rows in ((True, repaired), (False, unrepaired)):
@@ -234,22 +239,26 @@ def main() -> None:
     parser.add_argument(
         "--health", type=Path, default=Path("results/analysis/health_validation.csv")
     )
+    parser.add_argument("--severity", type=int, help="one severity only (missing sensors keep 1)")
+    parser.add_argument("--tag", default="", help="suffix for the output files")
     args = parser.parse_args()
 
     health = pd.read_csv(args.health)
-    rep, unrep = run(args.scores, health, args.seeds)
+    rep, unrep = run(args.scores, health, args.seeds, args.severity)
     metrics = [c for c in rep.columns if c.startswith(("auroc_", "false_alarm_", "caught_"))]
     metrics += ["recovered", "broken_off_at_end", "healthy_off_at_end", "false_flag_before"]
     summary = rep.groupby(["seen", "detector"])[metrics].mean()
     summary["recovery_delay"] = rep.groupby(["seen", "detector"])["recovery_delay"].median()
-    summary.reset_index().round(4).to_csv(args.out / "recovery_summary.csv", index=False)
+    summary.reset_index().round(4).to_csv(args.out / f"recovery_summary{args.tag}.csv", index=False)
     by = rep.groupby(["corruption", "sensor", "detector"])[metrics].mean().reset_index()
-    by.round(4).to_csv(args.out / "recovery_corruptions.csv", index=False)
+    by.round(4).to_csv(args.out / f"recovery_corruptions{args.tag}.csv", index=False)
     unrep.groupby(["seen", "detector"])[
         ["flagged", "false_recovery", "parts_after_flag"]
-    ].mean().reset_index().round(4).to_csv(args.out / "recovery_unrepaired.csv", index=False)
+    ].mean().reset_index().round(4).to_csv(
+        args.out / f"recovery_unrepaired{args.tag}.csv", index=False
+    )
     table = criteria(rep, unrep)
-    table.round(4).to_csv(args.out / "recovery_criteria.csv", index=False)
+    table.round(4).to_csv(args.out / f"recovery_criteria{args.tag}.csv", index=False)
 
     pd.set_option("display.width", 220)
     print(summary.round(3).to_string())

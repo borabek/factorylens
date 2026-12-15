@@ -1,0 +1,9 @@
+subset,criterion,value,p,pass
+all,"R1 AUROC repaired, recovery - latching",0.0511,0.002,True
+all,R2 median recovery delay (parts),4.0,,True
+all,R3 false recovery rate vs bound,0.0151,0.0568,True
+all,"R4 AUROC fault, recovery - latching",-0.0001,0.9219,True
+unseen,"R1 AUROC repaired, recovery - latching",0.0403,0.002,True
+unseen,R2 median recovery delay (parts),4.0,,True
+unseen,R3 false recovery rate vs bound,0.0141,0.0563,True
+unseen,"R4 AUROC fault, recovery - latching",-0.0014,0.4316,True

@@ -1,0 +1,73 @@
+# Prediction before running: the health signal on a crossmodal detector
+
+Written 2026-12-16, before any crossmodal detector has been fitted or scored on this
+machine. This is a stated expectation, not a full pre-registration. The settings are
+fixed below, and the result is reported whether it matches or not.
+
+## Why
+
+Every detector in the paper keeps a separate memory bank, and so a separate anomaly
+map, for each sensor. The health signal reads each map's background level, so it can
+say which sensor broke. A reviewer will ask whether this carries over to learned
+detectors. The report's conclusion already predicts that it does not, fully, for
+detectors that predict one sensor from the other (crossmodal feature mapping,
+Costanzino et al., CVPR 2024): every map depends on both sensors.
+
+## Detector
+
+A reimplementation in the spirit of crossmodal feature mapping, on this project's
+own features (WideResNet-50 layers 2+3 and FPFH, 28 x 28 patches). It does not use
+the original's DINO and Point-MAE features, so its absolute numbers are not the
+paper's.
+
+- Two MLPs, fitted on the foreground patches of the clean training parts:
+  - RGB -> 3D, with 2 hidden layers of 512 units and GELU.
+  - 3D -> RGB, with the same shape.
+  - Loss: 1 - cosine similarity. Adam, learning rate 1e-3, 30 epochs, batch 4096,
+    seed 0.
+- Maps:
+  - `d3d`: the cosine distance between the 3D features predicted from RGB and the
+    real 3D features.
+  - `d2d`: the same distance for RGB features predicted from 3D.
+  - The fused map is d3d x d2d.
+  - All three maps are 0 off the object, upsampled and blurred as in PatchCore.
+- Image score: the maximum of a map.
+- Conditions: clean, every corruption at severity 3, and both missing sensors.
+  These are the 13 conditions of the backbone check.
+
+## Expectations
+
+- **E1:** clean image AUROC of the fused map lies between the 3D detector alone
+  (0.793) and early fusion (0.909).
+- **E2:** under faults, the crossmodal detector is fragile like early fusion. Its
+  mean AUROC under RGB corruptions and under 3D corruptions is below the healthy
+  sensor alone for most corruptions.
+- **E3, main:** the health signal (25% quantile of a map over the object, in SDs
+  beyond the worst validation part) still says *that* a sensor broke. Over corrupted
+  parts, max(u_d2d, u_d3d) > 0 on most parts for most corruptions.
+- **E4:** it cannot say *which* sensor broke. Under RGB faults and under 3D faults,
+  the same map lifts more, or both lift alike. So "the map named after the target
+  sensor lifts more" picks the broken sensor at no better than chance on at least
+  one of the two sides.
+
+If E3 fails, the health signal does not carry over to crossmodal detectors at all.
+If E4 fails, the detector does say which sensor broke, and the conclusion in the
+report is wrong. Either result is reported.
+
+## Outcome, 2026-12-16: stopped before the main check
+
+The reimplementation was fitted and scored on the first category only (bagel).
+- Its clean image AUROC was 0.700 (d3d 0.609, d2d 0.337, below chance).
+- On the same category, the FPFH memory bank alone reaches 0.845, the RGB one 0.894
+  and late fusion 0.925.
+- A probe that standardised both feature sets on the training patches gave 0.715.
+
+A detector weaker than either single sensor is not a credible stand-in for crossmodal
+feature mapping, so E1 already fails. E2 to E4 would then say something about this
+implementation, not about the method. Tuning it further on test parts would turn the
+check into a fit to the data, so it was stopped here, and no further category was
+scored.
+
+A fair test of E3/E4 needs the original crossmodal feature mapping code and its DINO
+and Point-MAE features. That needs downloads the user has to approve. Until then the
+paper keeps the claim as a stated, untested expectation.

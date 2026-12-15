@@ -43,6 +43,15 @@ Project page: [borabek.github.io/factorylens](https://borabek.github.io/factoryl
 
 **Does it depend on the backbone?** (`scripts/backbone_check.py`, severity 3, not pre-registered): with a self-supervised DINO ViT-S/8 in place of the WideResNet (`--arch dino_vits8`), early fusion is just as fragile (below the healthy sensor on 8 of 12 corruptions). But DINO's features degrade less under RGB faults, late fusion already reaches 0.792 instead of 0.751, and the gain of reliability fusion over it shrinks from +0.035 (p = 0.049) to +0.009 (p = 0.23). Reliability fusion is still the best model under RGB faults with either backbone; how much it adds is backbone-specific.
 
+**Follow-up checks** (v1.4.0, not pre-registered):
+- **Other backbone.** With DINO, the recovery test passes all four pre-registered criteria again: +0.028 AUROC after a repair (p = 0.002), and 1.4% false recoveries against a bound of 5.6%.
+- **Settings.** Results hold for recovery bets from 0.2 to 0.5 and for A = 1000 or 10000 (`scripts/recovery_sensitivity.py`).
+- **Hysteresis.** A rule that switches after four parts in a row matches the AUROC. But it makes about twice the false switch-offs and four times the false recoveries, with no bound.
+- **Faults that grow.** When a fault grows step by step (`scripts/drift_streams.py`), late fusion's AUROC drops to 0.733 while the test pair keeps 0.795 (p = 0.002), with 17% false alarms instead of 69%.
+- **Faults the test misses.** Tilt and misregistration go unnoticed, but they are also the two faults that leave late fusion unharmed.
+
+![A growing camera fault: the test pair switches the camera off at once, late fusion's scores climb with the severity](docs/figures/drift_stream.png)
+
 **From scores to alarms** ([src/factorylens/conformal.py](src/factorylens/conformal.py), split-conformal thresholds from the validation normals): on clean data the false alarm rate matches the target (9% for a 10% target). But with only 22–42 normal parts per category, a single calibration set can land anywhere between 3% and 20%. And with thresholds set on clean parts, a corrupted RGB camera makes late fusion alarm on 94% of normal parts, while reliability fusion stays at 19% and still catches as many defects as the healthy sensor.
 
 **Cost on a CPU** ([docs/latency.md](docs/latency.md)): about 150 ms per part on a laptop CPU, peak 1.5 GB, with the 3D features (FPFH) the largest stage. Threads and the GPU change little. Keeping 1% of the training patches in the memory banks instead of 10% cuts the search from 38 to 5 ms with the same mean AUROC (0.878 vs 0.876), and `factorylens fit --coreset-ratio` exposes it. Laptop numbers, not edge hardware.

@@ -1,0 +1,13 @@
+\begin{tabular}{lcccccccc}
+\toprule
+ & \multicolumn{5}{c}{fault, then repair} & \multicolumn{3}{c}{growing fault} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-9}
+ & AUROC & false & AUROC & false & false & AUROC & false & false \\
+ & fault & alarms & repaired & flags & recov. & & alarms & flags \\
+\midrule
+Late fusion & 0.808 & 65\% & 0.871 & 0.0\% & -- & 0.733 & 69\% & 0.0\% \\
+16-part window & 0.779 & 24\% & 0.861 & 10.5\% & -- & 0.787 & 21\% & 10.5\% \\
+Hysteresis, 4 parts & 0.796 & 18\% & 0.862 & 9.0\% & 6.3\% & 0.797 & 17\% & 16.0\% \\
+Test pair (ours) & 0.797 & 20\% & 0.862 & 4.5\% & 1.4\% & 0.795 & 17\% & 6.0\% \\
+\bottomrule
+\end{tabular}

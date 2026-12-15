@@ -1,0 +1,10 @@
+versus,metric,difference,p
+late,auroc_drift,0.0624,0.002
+late,false_alarm_drift,-0.5127,0.002
+late,auroc_severe,0.0418,0.002
+window 16,auroc_drift,0.0086,0.0059
+window 16,false_alarm_drift,-0.034,0.0195
+window 16,auroc_severe,-0.0022,0.0645
+hysteresis k=4,auroc_drift,-0.0014,0.7695
+hysteresis k=4,false_alarm_drift,0.0084,0.4316
+hysteresis k=4,auroc_severe,0.0034,0.4316

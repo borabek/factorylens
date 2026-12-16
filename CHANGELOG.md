@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The project page shows the follow-up checks of 1.4.0 and the growing-fault figure.
+- Correction: the report and `docs/prereg_crossmodal.md` now say that the original crossmodal feature mapping code had already been run for criterion C3 (0.962 on bagel against a bar of 0.964), so a fair test means running it again on all categories, not that it cannot run.
+
 ## 1.4.0 (2026-12-16)
 
 - Follow-up checks of the recovery test, not pre-registered (`scripts/recovery_sensitivity.py`). Results hold for recovery bets 0.2-0.5 and A of 1000 or 10000; the bet ruled out by the amendment (0.1) recovers on only half of flagged streams. A hysteresis rule matches the AUROC after a repair but makes twice the false flags and more than four times the false recoveries, with no bound; a textbook CUSUM flags a healthy sensor in most streams. During a fault, late fusion ranks parts as well, but alarms on 65% of good parts against 20%.

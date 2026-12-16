@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p _site/figures
           cp site/index.html _site/
-          cp docs/figures/robustness.png docs/figures/recovery.png _site/figures/
+          cp docs/figures/robustness.png docs/figures/recovery.png docs/figures/drift_stream.png _site/figures/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

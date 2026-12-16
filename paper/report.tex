@@ -284,7 +284,7 @@ Two limits are worth stating. First, the repaired sensor is let back in on \recR
 \label{tab:streams}
 \end{table}
 
-\textbf{A learned detector.} Every detector here keeps one map per sensor. Whether the health signal carries over to crossmodal feature mapping \citep{costanzino2024cfm}, where every map depends on both sensors, was to be checked with expectations stated in advance (\texttt{docs/prereg\_crossmodal.md}). A reimplementation on this project's features reached a clean image AUROC of only 0.700 on the first category, below the 3D detector alone (0.845), so it could not stand in for the method and the check was stopped there. It needs the original code and features.
+\textbf{A learned detector.} Every detector here keeps one map per sensor. Whether the health signal carries over to crossmodal feature mapping \citep{costanzino2024cfm}, where every map depends on both sensors, was to be checked with expectations stated in advance (\texttt{docs/prereg\_crossmodal.md}). The original code had already been run here for criterion C3: it reached 0.962 on bagel, just below its pre-set bar of 0.964, at about 2.5 hours of training per category. A lighter reimplementation on this project's own features, tried to avoid that cost, reached a clean image AUROC of only 0.700 on the same category, below the 3D detector alone (0.845), so it could not stand in for the method and the check was stopped there. Running the original code on all ten categories remains the way to test it.
 
 \subsection{Does it depend on the backbone?}
 \label{sec:backbone}

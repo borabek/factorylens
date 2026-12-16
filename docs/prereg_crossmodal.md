@@ -68,6 +68,9 @@ implementation, not about the method. Tuning it further on test parts would turn
 check into a fit to the data, so it was stopped here, and no further category was
 scored.
 
-A fair test of E3/E4 needs the original crossmodal feature mapping code and its DINO
-and Point-MAE features. That needs downloads the user has to approve. Until then the
-paper keeps the claim as a stated, untested expectation.
+Correction, same day: the original code had already been run on this laptop for
+criterion C3 of the report. It reached 0.962 on bagel against a pre-set bar of 0.964,
+at about 2.5 hours of training per category, and that working copy was later deleted.
+A fair test of E3 and E4 therefore needs the original code downloaded again and run
+on all ten categories, roughly a day of laptop time, with the user's approval. Until
+then the paper keeps the claim as a stated, untested expectation.

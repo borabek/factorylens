@@ -151,6 +151,20 @@
 
   <h3>5. Which conclusions depend on the backbone</h3>
   <p>Swapping the ImageNet WideResNet for a self-supervised DINO ViT-S/8 (severity 3 only, not pre-registered) keeps the fragility of early fusion (below the healthy sensor on 8 of 12 corruptions). On those conditions it shrinks the gain of reliability fusion over late fusion from +0.035 (<em>p</em> = 0.049) to +0.009 (<em>p</em> = 0.23): DINO's features degrade less, so there is less to recover. Reliability fusion is still the best model under RGB faults with either backbone, but how much it adds is backbone-specific.</p>
+
+  <h3>6. Testing the method the way a reviewer would</h3>
+  <p>None of these checks was pre-registered (v1.4.0):</p>
+  <ul>
+    <li><strong>Another backbone.</strong> With DINO, the recovery test meets all four of its pre-registered criteria again: +0.028 AUROC after a repair (<em>p</em> = 0.002), and 1.4% false recoveries against a bound of 5.6%.</li>
+    <li><strong>Its settings.</strong> Results hold for recovery bets from 0.2 to 0.5 and for <em>A</em> = 1000 or 10000.</li>
+    <li><strong>Simpler rules.</strong> A hysteresis rule ranks parts as well. But it switches a healthy sensor off twice as often, and lets a broken one back in four times as often, with no bound on either.</li>
+    <li><strong>Faults that grow.</strong> When a fault creeps in from severity 1 to 5, late fusion's AUROC falls to 0.733, while the test pair keeps 0.795 (<em>p</em> = 0.002).</li>
+    <li><strong>Faults it misses.</strong> Tilt and misregistration go unnoticed, but they are also the two faults that do late fusion no harm.</li>
+  </ul>
+  <figure>
+    <img src="figures/drift_stream.png" alt="Top: the camera's weight under the test pair drops to off at the first part of a growing fault. Bottom: late fusion's scores climb above the alarm threshold as the severity rises, while the test pair's scores stay around it." loading="lazy" width="1800" height="840">
+    <figcaption>A camera fault that grows from severity 1 to 5 (shaded). The test pair switches the camera off at once. Late fusion's scores climb with the severity until every part, good or defective, raises an alarm.</figcaption>
+  </figure>
 </section>
 
 <section aria-labelledby="prereg">

@@ -74,3 +74,35 @@ at about 2.5 hours of training per category, and that working copy was later del
 A fair test of E3 and E4 therefore needs the original code downloaded again and run
 on all ten categories, roughly a day of laptop time, with the user's approval. Until
 then the paper keeps the claim as a stated, untested expectation.
+
+## Amendment, 2026-12-16: the original code, before it is run
+
+Written before the original code has been run on this project's faults. The
+expectations E2 to E4 stay as stated above; only the detector, the first check and the
+rule for E4 change.
+
+**Detector.** The authors' code (CVLAB-Unibo/crossmodal-feature-mapping, commit
+63288af), with its DINO ViT-B/8 and Point-MAE features and its own preprocessing. Each
+category is trained by the original `cfm_training.py` (50 epochs, batch 4), unchanged
+except that logging is switched off. It runs on a Kaggle GPU, not on the laptop.
+
+**Scoring.** A small driver computes exactly the maps of the original
+`cfm_inference.py`: `d3d` and `d2d` are the per-patch distances between predicted and
+real features, zero off the object; the fused map is their product, blurred by the
+original box filters; the image score is the original one. The driver adds:
+- the faults, applied to the detector's 224-pixel input with the FactoryLens-C
+  functions (severity 3, seed 0, the same random draw per part as in the paper);
+- the health signal, the 25% quantile of `d2d` and of `d3d` over the object, in SDs
+  beyond the worst validation part, fitted on the clean validation split.
+
+**Conditions.** Clean, the ten corruptions at severity 3, and both missing sensors. If
+the detector cannot run at all without a point cloud, that is recorded as a result,
+not worked around.
+
+**E1 (replaces the first check).** Mean clean image AUROC over the ten categories
+within 0.02 of the published 0.954. If it misses, the reproduction is reported and the
+fault results are reported with that caveat.
+
+**E4, rule.** Over corrupted parts where max(u_d2d, u_d3d) > 0, the map named after
+the broken sensor (`d2d` for RGB faults, `d3d` for 3D faults) has the larger u on at
+most 60% of parts, on at least one of the two sides. Then E4 holds.

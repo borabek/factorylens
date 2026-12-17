@@ -120,3 +120,30 @@ most 60% of parts, on at least one of the two sides. Then E4 holds.
   CPU sessions, unchanged. They save each cloud as the original loader resizes it
   (224 x 224, nearest neighbour), and the GPU run reads those clouds back. A nearest
   resize from 224 to 224 is the identity, so the detector sees the same input.
+
+## Outcome (original code, ten categories)
+
+Run on Kaggle (2x T4), 17 December 2026. Scores are in `results/crossmodal/`, and
+`scripts/crossmodal_check.py` writes `results/analysis/crossmodal_check.csv` and
+`crossmodal_per_condition.csv`.
+
+*Run note.* All eight categories of the second run trained for the full 50 epochs, but
+in each GPU worker a second call to the scoring function in the same process stopped
+with a CUDA illegal-memory-access error. The saved checkpoints were therefore scored
+again, each category in its own process, with the same code. Peach and potato, which
+had been scored in the first run, came out identical (largest difference 0).
+
+- **E1 holds.** Mean clean image AUROC 0.940 over the ten categories, 0.014 below the
+  published 0.954 (range 0.856 cable gland to 0.994 bagel).
+- **xyz_missing could not run.** The detector needs a point cloud for every patch, so
+  with no cloud every part fails. This is recorded as a result, not worked around.
+- **E2 holds.** Mean AUROC falls below the healthy sensor alone for 9 of 11 corruptions.
+  The two exceptions are brightness (0.936) and tilt (0.938). Occlusion (0.485) and
+  rgb_missing (0.523) are near chance.
+- **E3 holds.** max(u_d2d, u_d3d) > 0 on most corrupted parts for 8 of 11 corruptions.
+  Brightness (30%), holes (31%) and tilt (15%) are noticed on fewer than half. On clean
+  test parts the signal is above 0 on 13% of parts, mostly from bagel (53%).
+- **E4 holds.** On noticed parts, the map named after the broken sensor lifts more for
+  RGB faults on 99.8% of 6231 parts, but for 3D faults on only 4.6% of 2997 parts. Under
+  3D faults the RGB-side map lifts more, so "the larger map names the broken sensor"
+  blames the camera for nearly every 3D fault.

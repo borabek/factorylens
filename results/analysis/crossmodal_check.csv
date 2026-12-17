@@ -1,0 +1,49 @@
+quantity,value
+categories,10
+clean auroc,0.9404663876498767
+E1 holds,1.0
+clean false flags,0.13260921576249407
+auroc brightness,0.936071752157482
+healthy brightness,0.7934662579356183
+auroc defocus_blur,0.733524694965246
+healthy defocus_blur,0.7934662579356183
+auroc depth_noise,0.6497962161362081
+healthy depth_noise,0.7999653651389333
+auroc gaussian_noise,0.6690709048976353
+healthy gaussian_noise,0.7934662579356183
+auroc holes,0.6577752386230608
+healthy holes,0.7999653651389333
+auroc jpeg,0.753624663940273
+healthy jpeg,0.7934662579356183
+auroc misregister,0.7944513873247334
+healthy misregister,0.7999653651389333
+auroc occlusion,0.48489124581430687
+healthy occlusion,0.7934662579356183
+auroc quantise,0.7827910923872443
+healthy quantise,0.7999653651389333
+auroc rgb_missing,0.5232313245470329
+healthy rgb_missing,0.7934662579356183
+auroc tilt,0.9380698960159224
+healthy tilt,0.7999653651389333
+not run,xyz_missing
+E2 below healthy,9
+E2 corruptions,11
+E2 holds,1.0
+noticed brightness,0.29657477025898077
+noticed defocus_blur,1.0
+noticed depth_noise,0.8512949039264829
+noticed gaussian_noise,1.0
+noticed holes,0.31495405179615704
+noticed jpeg,1.0
+noticed misregister,0.5430242272347535
+noticed occlusion,0.908939014202172
+noticed quantise,0.647451963241437
+noticed rgb_missing,1.0
+noticed tilt,0.14703425229741018
+E3 corruptions noticed on most parts,8
+E3 holds,1.0
+"E4 named map lifts more, rgb faults",0.9977531696356925
+"E4 noticed parts, rgb faults",6231
+"E4 named map lifts more, 3d faults",0.04604604604604605
+"E4 noticed parts, 3d faults",2997
+E4 holds,1.0

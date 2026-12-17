@@ -106,3 +106,17 @@ fault results are reported with that caveat.
 **E4, rule.** Over corrupted parts where max(u_d2d, u_d3d) > 0, the map named after
 the broken sensor (`d2d` for RGB faults, `d3d` for 3D faults) has the larger u on at
 most 60% of parts, on at least one of the two sides. Then E4 holds.
+
+**Deviations, added before any result.** Neither changes what is computed.
+- *Memory.* The original training step does not fit a 16 GB T4 at batch 4: it ran out
+  of memory on the first batch, with and without PyTorch's expandable memory setting.
+  The step now runs the two MLPs one part at a time, only on patches with 3D features,
+  and back-propagates each part's summed cosine similarity divided by the valid patches
+  in the whole batch. This gives the same gradient as the original. On random inputs
+  the gradients agreed to 1.5e-8 and the losses to 6e-8. The optimiser still steps
+  once per batch of 4.
+- *Preprocessing.* The original preprocessing (plane removal and clustering with
+  Open3D) took 87 minutes for one category on Kaggle, so it runs first in separate
+  CPU sessions, unchanged. They save each cloud as the original loader resizes it
+  (224 x 224, nearest neighbour), and the GPU run reads those clouds back. A nearest
+  resize from 224 to 224 is the identity, so the detector sees the same input.

@@ -74,6 +74,8 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+# Kaggle kernel templates, kept exactly as they ran
+extend-exclude = ["scripts/cfm_kaggle"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

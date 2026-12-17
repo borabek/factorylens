@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The original crossmodal feature mapping code (CFM) was run on all ten categories under FactoryLens-C faults, with expectations stated in advance (`docs/prereg_crossmodal.md`). Clean image AUROC is 0.940 against the published 0.954, and it cannot run with no point cloud. All four expectations held: below the healthy sensor for 9 of 11 corruptions; the health signal lifts on most parts for 8 of 11; and it cannot say which sensor broke, since under 3D faults the 3D-side map lifts more on only 4.6% of noticed parts. Kaggle code in `scripts/cfm_kaggle/`, scores in `results/crossmodal/`, evaluation in `scripts/crossmodal_check.py`.
 - The project page shows the follow-up checks of 1.4.0 and the growing-fault figure.
 - Correction: the report and `docs/prereg_crossmodal.md` now say that the original crossmodal feature mapping code had already been run for criterion C3 (0.962 on bagel against a bar of 0.964), so a fair test means running it again on all categories, not that it cannot run.
 

@@ -50,6 +50,8 @@ Project page: [borabek.github.io/factorylens](https://borabek.github.io/factoryl
 - **Faults that grow.** When a fault grows step by step (`scripts/drift_streams.py`), late fusion's AUROC drops to 0.733 while the test pair keeps 0.795 (p = 0.002), with 17% false alarms instead of 69%.
 - **Faults the test misses.** Tilt and misregistration go unnoticed, but they are also the two faults that leave late fusion unharmed.
 
+**A learned detector** (v1.5.0, [docs/prereg_crossmodal.md](docs/prereg_crossmodal.md), `scripts/cfm_kaggle/`): the original crossmodal feature mapping code (CFM), whose maps each depend on both sensors, was run on all ten categories under the same faults, with expectations stated in advance. Clean image AUROC is 0.940 against the published 0.954, and with no point cloud it cannot run. All four expectations held: it falls below the healthy sensor for 9 of 11 corruptions, and the health signal notices most faults but cannot say which sensor broke. Under 3D faults the camera-side map lifts more on 95% of noticed parts.
+
 ![A growing camera fault: the test pair switches the camera off at once, late fusion's scores climb with the severity](docs/figures/drift_stream.png)
 
 **From scores to alarms** ([src/factorylens/conformal.py](src/factorylens/conformal.py), split-conformal thresholds from the validation normals): on clean data the false alarm rate matches the target (9% for a 10% target). But with only 22–42 normal parts per category, a single calibration set can land anywhere between 3% and 20%. And with thresholds set on clean parts, a corrupted RGB camera makes late fusion alarm on 94% of normal parts, while reliability fusion stays at 19% and still catches as many defects as the healthy sensor.

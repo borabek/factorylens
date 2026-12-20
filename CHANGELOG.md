@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- What the health signal guarantees (report Section 4.5, `scripts/health_theory.py`). Under exchangeability a healthy sensor's single part lies beyond the validation range with probability exactly 1/(n+1) (at most 2/(n+1) for the 3D sensor), and a 16-part median window with at most C(16,8)/C(n+16,8), about 3e-4 for the camera with 22 validation parts. The same argument gives an exact test of exchangeability per category; it rejects the potato camera and the rope point cloud before correction, neither after. The signal written relative to its validation mean shows the lift a map needs before a fault is noticed: 16% for CFM's camera-side map, 134% for its 3D-side map.
 - Why the health signal blamed the camera under CFM (`docs/prereg_crossmodal_scale.md`, `scripts/crossmodal_scale.py`). The 3D-side map lifts at least as much under 3D faults but varies about seven times more between clean parts relative to its level, so a signal in standard deviations hides it. Stated in advance and tested on severities 1, 2, 4 and 5, which had not been scored: compared by their ratio to the clean validation mean, the two maps name the broken sensor on 84.4% of noticed parts under RGB faults and 75.3% under 3D faults (balanced accuracy 0.798 against 0.537), better on all ten categories. Weak 3D faults and tilt are still not told apart.
 
 ## 1.5.0 (2026-12-19)

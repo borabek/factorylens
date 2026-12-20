@@ -1,10 +1,12 @@
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=1in]{geometry}
+\usepackage{amsthm}
 \usepackage{newtxtext,newtxmath}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{graphicx}
 \usepackage{amsmath}
+\newtheorem{proposition}{Proposition}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{xcolor}
 \usepackage[hidelinks,pdftitle={When One Sensor Breaks: Reliability-Aware RGB + 3D Anomaly Detection - Technical Report},pdfauthor={Bora Ilban Bayrakci}]{hyperref}
@@ -235,6 +237,37 @@ which ranks parts exactly like late fusion when both weights are 1. If both sens
 \caption{A bagel run in which the camera becomes noisy from part 55. Top: sensor weights. Bottom: fused scores of late fusion (grey) and reliability fusion (black) against the same alarm threshold (dashed).}
 \label{fig:stream}
 \end{figure}
+
+\subsection{What the signal can promise}
+\label{sec:theory}
+The settings above were checked empirically. Three short statements say what the health signal guarantees and where it cannot work, with no fitted quantity. Let $h$ be one signal of one part (a background level or the negated point count), $h_1,\dots,h_n$ its values on the $n$ validation parts, with mean $\mu$, standard deviation $\sigma$ and largest standardised value $z_w$, so that $u = (h-\mu)/\sigma - z_w$.
+
+\begin{proposition}[one part]
+If a healthy part's signal is exchangeable with the validation values and there are no ties, $\Pr(u>0) = 1/(n+1)$. For the 3D sensor, whose $u$ is the larger of two signals, $\Pr(u>0) \le 2/(n+1)$.
+\end{proposition}
+\begin{proof}
+$u$ is increasing in $h$ and is zero at the largest validation value, so $u>0$ exactly when $h$ is the largest of $n+1$ exchangeable values, which has probability $1/(n+1)$. The 3D case follows by a union bound.
+\end{proof}
+
+\begin{proposition}[window]
+If the $m$ parts in a window and the validation parts are jointly exchangeable with no ties, and $m$ is even, the median of the window's $u$ is positive with probability at most $\binom{m}{k}\big/\binom{n+m}{k}$, $k = m/2$; for two signals at most $2\binom{m}{j}\big/\binom{n+m}{j}$, $j = \lceil k/2 \rceil$.
+\end{proposition}
+\begin{proof}
+A positive median needs at least $k$ window values above every validation value, that is, the $k$ largest of the $n+m$ values all in the window. All orderings are equally likely, so this has probability $\binom{m}{k}/\binom{n+m}{k}$. With two signals, $k$ parts beyond the validation range need at least $j$ of them beyond it on one signal; a union bound over the two signals gives the second bound.
+\end{proof}
+
+For a 16-part window and $n=22$ validation parts, the smallest in the benchmark, the bounds are $3\times10^{-4}$ for the camera and $0.05$ for the 3D sensor, against $0.043$ and $0.087$ for a single part. This is what the window buys: the median turns a rare single exceedance into a combinatorially rarer joint one. Defective parts in the window are not exchangeable with the validation parts; with $d$ of them, a positive median still needs $k-d$ of the $m-d$ healthy parts beyond the validation range, and the bound holds with those numbers.
+
+\begin{proposition}[scale]
+Write $r = h/\mu$ for the signal relative to its validation mean and $c = \sigma/\mu$ for its validation coefficient of variation. Then $u = (r-1)/c - z_w$. A fault is therefore noticed exactly when its relative lift exceeds $c\,z_w$, and comparing $u$ between two maps compares $(r-1)/c$: the map with the smaller $c$ is named unless the other's relative lift is larger by the ratio of their $c$ values, plus the difference in $z_w$.
+\end{proposition}
+\begin{proof}
+Substitute $h = r\mu$ and $\sigma = c\mu$ into the definition of $u$.
+\end{proof}
+
+The third statement is an identity, but it names the quantity that decides what a health signal can see: the relative lift a map needs, $c\,z_w$. A noisy map hides weak faults, and when two maps are compared on $u$ the quieter one is blamed. Comparing $r$ instead does not depend on $c$, which is the rule tested on crossmodal feature mapping at the end of Section~\ref{sec:recovery}.
+
+\textbf{Checks} (\texttt{scripts/health\_theory.py}, saved scores, healthy test parts only). On clean test parts the camera's $u$ is positive on \thPartRgb\ of parts against a mean bound of \thBoundRgb, the 3D sensor's on \thPartGeo\ against \thBoundGeo. Each category is one draw, and Proposition~1's argument also gives an exact test of exchangeability: the chance that at least $k$ of $m$ healthy test parts lie beyond all validation parts is $\binom{m}{k}/\binom{n+m}{k}$. It rejects exchangeability for the potato camera ($p=0.008$) and the rope point cloud ($p=0.022$), the category that already broke the martingale's bound; neither survives Holm's correction over the 20 channels. Over 16-part windows of healthy parts in random orders the median $u$ is positive on \thWinRgb\ of windows for the camera and \thWinGeo\ for the 3D sensor, all of it from rope (1.5\%, within its bound of 1.7\%). For crossmodal feature mapping on clean test parts the rate is \thPartCfm\ against \thBoundCfm, with no category rejected. Its maps differ in the lift they need: the median coefficient of variation is \thCvTwo\ for the camera-side map and \thCvThree\ for the 3D-side map, so a fault must raise the 3D-side background by \thLiftThree\ before it is noticed there, against \thLiftTwo\ on the camera side. That is why weak 3D faults go unnoticed on that map and why ranking the maps by $u$ blames the camera.
 
 \subsection{A sequential test instead of a window (RQ3)}
 \label{sec:sequential}

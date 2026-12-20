@@ -13,5 +13,6 @@ crossmodal feature mapping code (CVLAB-Unibo/crossmodal-feature-mapping at commi
   `lowmem_patch.py` followed by this script with `__CATS__` replaced by a list of
   categories.
 - `run_score.py`: the same scoring, from saved checkpoints, one process per category.
+- `run_sev.py`: the same, at severities 1, 2, 4 and 5 (`docs/prereg_crossmodal_scale.md`).
 
 The scores are in `results/crossmodal/`; `scripts/crossmodal_check.py` evaluates them.

@@ -165,6 +165,18 @@
     <img src="figures/drift_stream.png" alt="Top: the camera's weight under the test pair drops to off at the first part of a growing fault. Bottom: late fusion's scores climb above the alarm threshold as the severity rises, while the test pair's scores stay around it." loading="lazy" width="1800" height="840">
     <figcaption>A camera fault that grows from severity 1 to 5 (shaded). The test pair switches the camera off at once. Late fusion's scores climb with the severity until every part, good or defective, raises an alarm.</figcaption>
   </figure>
+
+  <h3>7. A learned crossmodal detector</h3>
+  <p>Crossmodal feature mapping (CFM, Costanzino et al.) predicts each sensor's features from the other, so both of its maps depend on both sensors. Its original code was trained on all ten categories (clean 0.940, published 0.954) and run under the same faults, with <a href="https://github.com/borabek/factorylens/blob/main/docs/prereg_crossmodal.md">expectations committed first</a>. It is fragile like early fusion (below the healthy sensor on 9 of 11 corruptions). The health signal notices most faults but, counted in standard deviations, blamed the camera for nearly every 3D fault. The cause was the signal's scale, not the model: the 3D-side map is about seven times noisier between clean parts. Compared by their ratio to the clean mean, a rule <a href="https://github.com/borabek/factorylens/blob/main/docs/prereg_crossmodal_scale.md">registered before scoring severities it had not seen</a> names the broken sensor with balanced accuracy <strong>0.80</strong> against 0.54, better on all ten categories. Weak 3D faults and tilt remain unresolved.</p>
+
+  <h3>8. What the health signal guarantees</h3>
+  <p>A part looks broken when its signal lies beyond every validation part, so the guarantees are short rank arguments with no model of the signal (report, Section 4.5, checked by simulation in the test suite):</p>
+  <ul>
+    <li>A healthy part exchangeable with <em>n</em> validation parts looks broken with probability exactly <strong>1/(<em>n</em>+1)</strong>.</li>
+    <li>The median over a 16-part window needs 8 of them beyond every validation part: about <strong>3 in 10,000</strong> for the camera with 22 validation parts.</li>
+    <li>Written relative to its validation mean, the signal shows the lift a map needs before a fault is visible: 16% for CFM's camera-side map, 134% for its 3D-side map.</li>
+    <li>If test parts drift from the validation parts, the rate rises by at most the one-sided Kolmogorov distance between the two, and only for an upward drift. Between validation and test, the health signal drifts in 4 of 20 sensor channels, two of them downwards, where it costs nothing.</li>
+  </ul>
 </section>
 
 <section aria-labelledby="prereg">

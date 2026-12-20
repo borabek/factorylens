@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.6.0 (2026-12-20)
 
 - Where exchangeability fails and what it costs (report Section 4.5, `scripts/exchangeability_shift.py`, exploratory). Between validation and healthy test parts the health signal is shifted in 4 of 20 sensor channels after Holm's correction, the image scores in 1 of 20, mostly in different places. A new proposition bounds the cost: an upward shift loosens the 1/(n+1) guarantee by at most the one-sided Kolmogorov distance, a downward shift not at all, so carrot and cookie cost nothing and rope does. A rule using one sensor as a witness for the other was considered and not pursued, with the reasons in the report.
 - What the health signal guarantees (report Section 4.5, `scripts/health_theory.py`). Under exchangeability a healthy sensor's single part lies beyond the validation range with probability exactly 1/(n+1) (at most 2/(n+1) for the 3D sensor), and a 16-part median window with at most C(16,8)/C(n+16,8), about 3e-4 for the camera with 22 validation parts. The same argument gives an exact test of exchangeability per category; it rejects the potato camera and the rope point cloud before correction, neither after. The signal written relative to its validation mean shows the lift a map needs before a fault is noticed: 16% for CFM's camera-side map, 134% for its 3D-side map.

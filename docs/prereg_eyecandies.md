@@ -59,4 +59,15 @@ expectation is reported as failed.
 
 ## Amendments
 
-(none yet)
+1. 2026-12-20, from the smoke test, before any detector ran. Depth is stored as 16-bit
+   PNG with its range under `normalization` (`min`, `max`, metres) in `info_depth.yaml`;
+   the test masks are `NNN_mask.png`, and a test part counts as defective when its mask is
+   not empty. On twelve validation parts of Confetto the plane-based background removal
+   keeps the whole candy every time, with a stable foreground share (0.43 to 0.47), but
+   also keeps the side rails and back wall of the rendered conveyor. Keeping only the
+   largest connected component does not separate them (it is one component in 9 of 12
+   parts, and cuts the candy off in the other 3), so preprocessing stays exactly as for
+   MVTec 3D-AD. The extra foreground is static scene structure, the same in every part;
+   it dilutes the background level that the health signal uses, which if anything
+   makes faults harder to notice. Decided from foreground shares and masks of
+   validation parts alone, with no score or label.

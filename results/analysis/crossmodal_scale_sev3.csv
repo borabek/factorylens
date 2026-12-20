@@ -1,0 +1,16 @@
+quantity,value
+categories,10.0
+SD rule rgb,0.9977531696356925
+SD rule n rgb,6231.0
+SD rule 3d,0.04604604604604605
+SD rule n 3d,2997.0
+SD rule balanced,0.5218996078408693
+ratio rule rgb,0.7091959557053442
+ratio rule n rgb,6231.0
+ratio rule 3d,0.7664330997664331
+ratio rule n 3d,2997.0
+ratio rule balanced,0.7378145277358887
+S1 holds,1.0
+S2 holds,1.0
+S3 categories ratio > SD,10.0
+S3 holds,1.0

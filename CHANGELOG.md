@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Why the health signal blamed the camera under CFM (`docs/prereg_crossmodal_scale.md`, `scripts/crossmodal_scale.py`). The 3D-side map lifts at least as much under 3D faults but varies about seven times more between clean parts relative to its level, so a signal in standard deviations hides it. Stated in advance and tested on severities 1, 2, 4 and 5, which had not been scored: compared by their ratio to the clean validation mean, the two maps name the broken sensor on 84.4% of noticed parts under RGB faults and 75.3% under 3D faults (balanced accuracy 0.798 against 0.537), better on all ten categories. Weak 3D faults and tilt are still not told apart.
+
 ## 1.5.0 (2026-12-19)
 
 - The original crossmodal feature mapping code (CFM) was run on all ten categories under FactoryLens-C faults, with expectations stated in advance (`docs/prereg_crossmodal.md`). Clean image AUROC is 0.940 against the published 0.954, and it cannot run with no point cloud. All four expectations held: below the healthy sensor for 9 of 11 corruptions; the health signal lifts on most parts for 8 of 11; and it cannot say which sensor broke, since under 3D faults the 3D-side map lifts more on only 4.6% of noticed parts. Kaggle code in `scripts/cfm_kaggle/`, scores in `results/crossmodal/`, evaluation in `scripts/crossmodal_check.py`.

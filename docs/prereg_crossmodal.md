@@ -147,3 +147,5 @@ had been scored in the first run, came out identical (largest difference 0).
   RGB faults on 99.8% of 6231 parts, but for 3D faults on only 4.6% of 2997 parts. Under
   3D faults the RGB-side map lifts more, so "the larger map names the broken sensor"
   blames the camera for nearly every 3D fault.
+
+*Later (2026-12-20):* a check on unseen severities (`docs/prereg_crossmodal_scale.md`) shows that the last point comes from how the health signal is scaled. Compared by their ratio to the clean validation mean, the two maps name the broken sensor on 84% of parts under RGB faults and 75% under 3D faults.

@@ -54,3 +54,27 @@ If S2 fails, the severity-3 observation does not carry over, and the conclusion 
 the crossmodal check stands as written. If S2 holds, the report says that CFM's maps
 do carry which sensor broke, and that the health signal as scaled hides it. Either
 result is reported.
+
+## Outcome (severities 1, 2, 4 and 5)
+
+Run on Kaggle on 19-20 December 2026 with the checkpoints of the crossmodal check;
+no part failed. The clean validation scores came out identical to the first run
+(largest difference 0). Scores are in `results/crossmodal/scores_sev_*.csv`, and
+`scripts/crossmodal_scale.py` writes `results/analysis/crossmodal_scale*.csv`.
+
+- **S1 holds.** The SD rule names the broken sensor on 99.5% of 19999 noticed parts
+  under RGB faults and on 7.9% of 11887 under 3D faults (balanced accuracy 0.537).
+- **S2 holds.** The ratio rule names it on 84.4% under RGB faults and 75.3% under 3D
+  faults, balanced accuracy 0.798.
+- **S3 holds.** The ratio rule's balanced accuracy is higher on all 10 categories
+  (0.685 bagel to 0.890 potato, against 0.501 to 0.843 for the SD rule).
+
+Not part of the rules, but needed to read them: under 3D faults the ratio rule works
+for strong faults and not for weak ones. It names the 3D sensor on 35% of noticed
+parts at severity 1, 56% at 2, 82% at 4 and 89% at 5. By corruption it ranges from
+87% (depth noise) to 40% (tilt), which is the fault the health signal also misses
+most often.
+
+So the maps of CFM do carry which sensor broke, for all but the weakest faults. The
+health signal as scaled in this project hides it, because the 3D-side map varies far
+more between clean parts and standard deviations measure a lift against that spread.

@@ -221,6 +221,7 @@ def numbers() -> None:
         | followup_numbers()
         | drift_numbers()
         | harm_numbers()
+        | theory_numbers()
     )
     write("numbers", [f"\\newcommand{{\\{k}}}{{{v}}}" for k, v in values.items()])
 
@@ -415,6 +416,39 @@ def followup_numbers() -> dict[str, str]:
         "fuDinoBound": pct1(dino.loc["R3", "p"]),
         "fuDinoFault": f"{dino.loc['R4', 'value']:+.4f}",
         "fuWrnSevGain": f"{wrn.loc['R1', 'value']:+.3f}",
+    }
+
+
+def theory_numbers() -> dict[str, str]:
+    """What the health signal guarantees: rates against bounds (scripts/health_theory.py)."""
+    wrn = (
+        pd.read_csv(ANALYSIS / "health_theory_wideresnet.csv")
+        .groupby("sensor")
+        .mean(numeric_only=True)
+    )
+    cfm = pd.read_csv(ANALYSIS / "health_theory_cfm_clean.csv").mean(numeric_only=True)
+    scale = (
+        pd.read_csv(ANALYSIS / "health_theory_cfm_scale.csv")
+        .groupby("map")
+        .median(numeric_only=True)
+    )
+
+    def pct1(x: float) -> str:
+        return f"{100 * x:.1f}\\%"
+
+    return {
+        "thPartRgb": pct1(wrn.loc["rgb", "part_rate"]),
+        "thBoundRgb": pct1(wrn.loc["rgb", "part_bound"]),
+        "thPartGeo": pct1(wrn.loc["3d", "part_rate"]),
+        "thBoundGeo": pct1(wrn.loc["3d", "part_bound"]),
+        "thWinRgb": pct1(wrn.loc["rgb", "window_rate"]),
+        "thWinGeo": pct1(wrn.loc["3d", "window_rate"]),
+        "thPartCfm": pct1(cfm["part_rate"]),
+        "thBoundCfm": pct1(cfm["part_bound"]),
+        "thCvTwo": f"{scale.loc['d2d', 'cv']:.2f}",
+        "thCvThree": f"{scale.loc['d3d', 'cv']:.2f}",
+        "thLiftTwo": f"{100 * scale.loc['d2d', 'lift_needed']:.0f}\\%",
+        "thLiftThree": f"{100 * scale.loc['d3d', 'lift_needed']:.0f}\\%",
     }
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The guarantees of report Section 4.5 are in the package (`factorylens.guarantees`) and checked by simulation in `tests/test_guarantees.py`; `scripts/health_theory.py` and `scripts/exchangeability_shift.py` use them, with unchanged outputs.
+- `scripts/check_numbers.py` (`make numbers`) lists numbers in the README, project page and paper that the report does not contain; `make tables` regenerates every generated table and number.
+- The report gives crossmodal feature mapping its own subsection and ties the balanced early fusion of the reproduction to the robustness benchmark; the paper and project page add the guarantees and the crossmodal result.
+- A second benchmark, Eyecandies, with expectations committed before any detector ran (`docs/prereg_eyecandies.md`, `scripts/eyecandies.py`).
+
 ## 1.6.0 (2026-12-20)
 
 - Where exchangeability fails and what it costs (report Section 4.5, `scripts/exchangeability_shift.py`, exploratory). Between validation and healthy test parts the health signal is shifted in 4 of 20 sensor channels after Holm's correction, the image scores in 1 of 20, mostly in different places. A new proposition bounds the cost: an upward shift loosens the 1/(n+1) guarantee by at most the one-sided Kolmogorov distance, a downward shift not at all, so carrot and cookie cost nothing and rope does. A rule using one sensor as a witness for the other was considered and not pursued, with the reasons in the report.

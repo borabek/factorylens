@@ -1,4 +1,4 @@
-.PHONY: install lint typecheck test check paper report
+.PHONY: install lint typecheck test check paper report tables numbers
 
 install:
 	uv sync --extra 3d
@@ -24,3 +24,11 @@ paper:
 report:
 	uv run python scripts/paper_assets.py
 	cd paper && tectonic -X compile report.tex
+
+# every generated table and number, from results/ alone (CI checks they match)
+tables:
+	uv run python scripts/paper_assets.py
+
+# numbers in the README, project page and paper that the report does not contain
+numbers:
+	uv run python scripts/check_numbers.py

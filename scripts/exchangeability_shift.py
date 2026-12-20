@@ -25,6 +25,8 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
+from factorylens.guarantees import one_sided_kolmogorov
+
 SENSORS = (("rgb", "u_rgb", "rgb", 1), ("xyz", "u_fpfh", "fpfh", 2))
 
 
@@ -35,15 +37,6 @@ def holm(p: np.ndarray) -> np.ndarray:
         running = max(running, (len(p) - i) * p[j])
         out[j] = min(1.0, running)
     return out
-
-
-def d_plus(p_sample: np.ndarray, q_sample: np.ndarray) -> float:
-    """One-sided Kolmogorov distance sup_x (F_P(x) - F_Q(x)) between two samples."""
-    p_sorted, q_sorted = np.sort(p_sample), np.sort(q_sample)
-    xs = np.concatenate([p_sorted, q_sorted])
-    fp = np.searchsorted(p_sorted, xs, side="right") / len(p_sorted)
-    fq = np.searchsorted(q_sorted, xs, side="right") / len(q_sorted)
-    return float(max(0.0, (fp - fq).max()))
 
 
 def main() -> None:
@@ -77,7 +70,7 @@ def main() -> None:
                     "score_p": checks.loc[(category, name), "shift_p"],
                     "part_rate": float((t > 0).mean()),
                     "exchangeable_bound": base,
-                    "d_plus": d_plus(v, t),
+                    "d_plus": one_sided_kolmogorov(v, t),
                 }
             )
     out = pd.DataFrame(rows)

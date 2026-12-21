@@ -71,3 +71,11 @@ expectation is reported as failed.
    it dilutes the background level that the health signal uses, which if anything
    makes faults harder to notice. Decided from foreground shares and masks of
    validation parts alone, with no score or label.
+2. 2026-12-21, before the remaining classes ran. Google Drive refused the public
+   archives of seven classes for a day ("too many accesses"), so only Candy Cane,
+   Chocolate Cookie and Hazelnut Truffle came from the authors' links. The other seven
+   are taken from a public copy of the same archives on Hugging Face
+   (`myzhaozzz/Eyecandies`). To check that the copy is unaltered, Hazelnut Truffle is run
+   a second time from it, and its results must match the run from Drive exactly; if they
+   do not, the copied classes are reported separately. Nothing else changes, and no
+   score of the three finished classes was looked at before this was decided.

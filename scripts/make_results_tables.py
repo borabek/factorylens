@@ -329,7 +329,9 @@ def balance_section() -> list[str]:
         f"0.1 a little worse ({mean['weight 0.1']:.3f}). Taking whichever fixed factor scores "
         "best here would be choosing it on the test set; the balanced factor is decided from "
         "the training data before any test image is seen, so it is the number to quote.",
-        f"- With this repo's preprocessing instead of BTF's, balanced fusion gives {ours:.3f}.",
+        f"- With this repo's preprocessing instead of BTF's, balanced fusion gives {ours:.3f}"
+        " (0.909 in the robustness runs, the same model through a separate code path; "
+        "both are 0.9095 before rounding).",
         "",
     ]
 
@@ -704,6 +706,17 @@ def robustness_section() -> list[str]:
     def names_of(model: str, versus: str, sign: int) -> list[str]:
         return [c.replace("_", " ") for c in significant(model, versus, sign)["corruption"]]
 
+    def holm_names(model: str, versus: str) -> list[str]:
+        """Corruptions whose test survives Holm's correction over the twelve."""
+        d = stats[(stats["model"] == model) & (stats["versus"] == versus)]
+        d = d.sort_values("wilcoxon_p")
+        adjusted = np.maximum.accumulate((len(d) - np.arange(len(d))) * d["wilcoxon_p"].to_numpy())
+        return [c.replace("_", " ") for c in d["corruption"][np.minimum(adjusted, 1) < 0.05]]
+
+    def holm_text(model: str, versus: str) -> str:
+        names = holm_names(model, versus)
+        return ", ".join(names) if names else "none"
+
     def sep(auroc: float) -> float:
         return max(auroc, 1 - auroc)
 
@@ -778,7 +791,13 @@ def robustness_section() -> list[str]:
         f"Reliability fusion beats late fusion on {sig('reliable_window', 'late', 1)} "
         f"({', '.join(names_of('reliable_window', 'late', 1))}) and loses on "
         f"{sig('reliable_window', 'late', -1)}. "
-        "p < 0.05 everywhere, `results/analysis/robustness_tests.csv`.",
+        "Raw p < 0.05 everywhere, `results/analysis/robustness_tests.csv`. After Holm's "
+        "correction over the twelve corruptions (`scripts/report_stats.py`), what survives "
+        f"is: early fusion below the healthy sensor on {holm_text('early', 'healthy sensor')}; "
+        f"late fusion below it on {holm_text('late', 'healthy sensor')}; reliability fusion "
+        f"above late fusion on {holm_text('reliable_window', 'late')}. The evidence for "
+        "reliability fusion is therefore the pooled comparison over camera corruptions "
+        "(+0.025, p = 0.014, report Section 4.4), not any single corruption.",
         "- Localisation follows the same pattern. AUPRO averaged over the RGB corruptions: "
         f"FPFH {aupro[('rgb', 'fpfh')]:.3f}, late {aupro[('rgb', 'late')]:.3f}, early "
         f"{aupro[('rgb', 'early')]:.3f}; over the 3D corruptions: RGB "

@@ -224,7 +224,7 @@ def fit_model(args: argparse.Namespace) -> int:
         rgb = replace(config.sweep.rgb, coreset_ratio=args.coreset_ratio)
         config = replace(config, sweep=replace(config.sweep, rgb=rgb))
     if args.fault_test:
-        config = replace(config, fault_test=True)
+        config = replace(config, fault_test=True, recovery_test=not args.latch)
     splits = {
         s: cache.get(args.root, args.cache, args.category, s, config.sweep.settings)
         for s in ("train", "validation")
@@ -463,7 +463,13 @@ def build_parser() -> argparse.ArgumentParser:
     fit.add_argument(
         "--fault-test",
         action="store_true",
-        help="switch sensors off with a sequential test instead of the median window",
+        help="switch sensors off with a sequential test instead of the median window, "
+        "and back on with a recovery test once they look repaired",
+    )
+    fit.add_argument(
+        "--latch",
+        action="store_true",
+        help="with --fault-test: keep a flagged sensor off until a reset, no recovery test",
     )
     fit.add_argument("--device")
     fit.set_defaults(func=fit_model)

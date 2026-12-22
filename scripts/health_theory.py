@@ -20,31 +20,15 @@ Writes results/analysis/health_theory*.csv.
 from __future__ import annotations
 
 import argparse
-from math import comb
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from crossmodal_check import MAPS, health
 
+from factorylens.guarantees import exceed_probability, part_bound, window_bound
+
 WINDOW = 16
-
-
-def part_bound(n: int, signals: int) -> float:
-    return min(1.0, signals / (n + 1))
-
-
-def window_bound(n: int, m: int, signals: int) -> float:
-    k = m // 2 if signals == 1 else (m // 2 + 1) // 2
-    return min(1.0, signals * comb(m, k) / comb(n + m, k))
-
-
-def exceed_p(n: int, m: int, k: int, signals: int) -> float:
-    """P(at least k of m exchangeable parts lie beyond all n validation parts), bounded."""
-    if k == 0:
-        return 1.0
-    j = k if signals == 1 else (k + 1) // 2
-    return min(1.0, signals * comb(m, j) / comb(n + m, j))
 
 
 def window_rate(u: np.ndarray, m: int, orders: int, rng: np.random.Generator) -> float:
@@ -76,7 +60,7 @@ def wideresnet(scores: Path, orders: int) -> pd.DataFrame:
                     "n_good": int(good.sum()),
                     "part_rate": float((u > 0).mean()),
                     "part_bound": part_bound(n, signals),
-                    "exchangeable_p": exceed_p(n, len(u), int((u > 0).sum()), signals),
+                    "exchangeable_p": exceed_probability(n, len(u), int((u > 0).sum()), signals),
                     "window_rate": window_rate(u, WINDOW, orders, rng),
                     "window_bound": window_bound(n, WINDOW, signals),
                 }
@@ -101,7 +85,7 @@ def crossmodal(folder: Path) -> tuple[pd.DataFrame, pd.DataFrame]:
                 "n_good": len(test),
                 "part_rate": float((test[["u_d2d", "u_d3d"]].max(axis=1) > 0).mean()),
                 "part_bound": part_bound(n, 2),
-                "exchangeable_p": exceed_p(
+                "exchangeable_p": exceed_probability(
                     n, len(test), int((test[["u_d2d", "u_d3d"]].max(axis=1) > 0).sum()), 2
                 ),
             }

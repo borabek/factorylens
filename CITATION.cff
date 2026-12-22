@@ -5,8 +5,8 @@ authors:
   - family-names: "Ilban Bayrakci"
     given-names: "Bora"
     affiliation: "University of Essex"
-version: 1.6.0
-date-released: 2026-12-20
+version: 2.0.0
+date-released: 2026-12-22
 license: MIT
 repository-code: "https://github.com/borabek/factorylens"
 doi: 10.5281/zenodo.23764784

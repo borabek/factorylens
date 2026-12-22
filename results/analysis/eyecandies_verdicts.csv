@@ -1,0 +1,6 @@
+expectation,observed,held
+Y1,early below healthy on 8/12 conditions,True
+Y2,"camera gain +0.001 [-0.020, +0.020], better on 6/10, Wilcoxon p=0.695",False
+Y3,clean reliable - late -0.0002,True
+Y4,"fewer false alarms under camera faults on 10/10 classes (late 0.954, reliable 0.263)",True
+Y5,exchangeability rejected (Holm) in 1/20,True

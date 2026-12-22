@@ -215,7 +215,7 @@ def test_a_file_that_is_not_a_model_is_refused(tmp_path):
 
 @pytest.fixture
 def tested(splits):
-    config = replace(CONFIG, fault_test=True, fault_level=3.0)
+    config = replace(CONFIG, fault_test=True, fault_level=3.0, recovery_test=False)
     return Inspector(config, device="cpu", pretrained=False).fit(
         splits["train"], splits["validation"]
     )
@@ -241,6 +241,7 @@ def test_fault_test_settings_survive_saving(tested, tmp_path):
     tested.save(tmp_path / "model.pt")
     loaded = Inspector.load(tmp_path / "model.pt")
     assert loaded.config.fault_test and loaded.config.fault_level == 3.0
+    assert not loaded.config.recovery_test
     assert loaded.health_validation == tested.health_validation
 
 
@@ -248,9 +249,36 @@ def test_model_files_from_before_the_fault_test_still_load(inspector, tmp_path):
     inspector.save(tmp_path / "model.pt")
     state = torch.load(tmp_path / "model.pt", weights_only=False)
     del state["health_validation"], state["config"]["fault_test"], state["config"]["fault_level"]
+    del state["config"]["recovery_test"]
     torch.save(state, tmp_path / "old.pt")
     old = Inspector.load(tmp_path / "old.pt")
     assert not old.config.fault_test and old.health_validation is None
+    assert not old.config.recovery_test  # older files latch, as they did when fitted
+
+
+def test_the_inspector_follows_the_sensor_gate_both_ways(splits):
+    # the statistics of the gate are tested in test_conformal.py; this checks the wiring:
+    # weights and status follow the gate off and back on, without a reset
+    config = replace(CONFIG, fault_test=True)
+    gated = Inspector(config, device="cpu", pretrained=False).fit(
+        splits["train"], splits["validation"]
+    )
+    assert gated.config.recovery_test
+    good = parts(splits["validation"])[0]
+    gated.inspect(*good)
+    gate = gated.fault_tests["3d"]
+    assert isinstance(gate, conformal.SensorGate) and gated.status()["testing_3d"] == "fault"
+    while gate.update(1e9):  # a broken sensor: far beyond every validation value
+        pass
+    result = gated.inspect(*good)
+    assert result.weight_3d == 0 and "3d" in result.sensor_alert
+    assert gated.status()["testing_3d"] == "recovery"
+    value = 1e8
+    while not gate.update(value):  # repaired: each value below the broken ones
+        value /= 2
+    result = gated.inspect(*good)
+    assert result.weight_3d == 1 and gated.status()["testing_3d"] == "fault"
+    assert gate.switches == 2
 
 
 def test_the_window_rule_is_unchanged_by_default(inspector, splits):

@@ -206,6 +206,13 @@ class SensorGate:
     def _new_fault(self) -> FaultTest:
         return FaultTest(self.calibration, self.epsilon, self.level, seed=self._seed())
 
+    @property
+    def statistic(self) -> float:
+        """The statistic of the test now running: the fault test while on, else recovery."""
+        test = self._fault if self.on else self._recovery
+        assert test is not None
+        return test.statistic
+
     def update(self, value: float) -> bool:
         """Take the next value; True while the sensor should be used."""
         if self.on:

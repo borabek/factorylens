@@ -48,6 +48,9 @@ class InspectorConfig:
     # default because every published number uses the window (docs/results.md compares them)
     fault_test: bool = False
     fault_level: float = 1000.0  # mean parts between false flags on an exchangeable stream
+    # with the fault test, let a repaired sensor back in with conformal.RecoveryTest
+    # (conformal.SensorGate, docs/prereg_recovery.md); without it a flag stays up until reset()
+    recovery_test: bool = True
 
 
 @dataclass
@@ -191,18 +194,23 @@ class Inspector:
             "seconds": deque(maxlen=window),
         }
         self.alarms: deque[bool] = deque(maxlen=RECENT)
-        self.fault_tests: dict[str, conformal.FaultTest] | None = None
+        self.fault_tests: dict[str, conformal.FaultTest | conformal.SensorGate] | None = None
         # seconds per stage for the last part; exact on the CPU, where nothing runs async
         self.timings: dict[str, float] = {}
 
-    def _start_fault_tests(self) -> dict[str, conformal.FaultTest]:
+    def _start_fault_tests(self) -> dict[str, conformal.FaultTest | conformal.SensorGate]:
         if self.fault_tests is None:
             assert self.health_validation is not None
+            kind = conformal.SensorGate if self.config.recovery_test else conformal.FaultTest
             self.fault_tests = {
-                name: conformal.FaultTest(values, level=self.config.fault_level, seed=seed)
+                name: kind(values, level=self.config.fault_level, seed=seed)
                 for seed, (name, values) in enumerate(self.health_validation.items())
             }
         return self.fault_tests
+
+    def _switched_off(self, name: str) -> bool:
+        test = self._start_fault_tests()[name]
+        return not test.on if isinstance(test, conformal.SensorGate) else test.flagged
 
     def _current_weights(self) -> Weights:
         """Sensor weights from the health of the recent parts, by the rule in the config."""
@@ -210,8 +218,7 @@ class Inspector:
         u_geo = np.array([np.median(self.history["geo"])])
         if not self.config.fault_test:
             return self.fusion.weights_from(u_rgb, u_geo)
-        tests = self._start_fault_tests()
-        off_rgb, off_geo = tests["rgb"].flagged, tests["3d"].flagged
+        off_rgb, off_geo = self._switched_off("rgb"), self._switched_off("3d")
         both = off_rgb and off_geo
         return Weights(
             np.array([1.0 if both or not off_rgb else 0.0]),
@@ -248,6 +255,9 @@ class Inspector:
             tests = self._start_fault_tests()
             out["fault_statistic_rgb"] = tests["rgb"].statistic
             out["fault_statistic_3d"] = tests["3d"].statistic
+            # which test each statistic belongs to: "fault" while on, "recovery" once off
+            for name in ("rgb", "3d"):
+                out[f"testing_{name}"] = "recovery" if self._switched_off(name) else "fault"
         if len(self.alarms) >= MIN_FOR_RATE:
             rate = float(np.mean(self.alarms))
             lo, hi = conformal.alarm_rate_range(
@@ -382,6 +392,7 @@ class Inspector:
                     "alpha": self.config.alpha,
                     "fault_test": self.config.fault_test,
                     "fault_level": self.config.fault_level,
+                    "recovery_test": self.config.recovery_test,
                 },
                 "pretrained": self.pretrained,
                 # ImageNet weights come from torchvision; anything else has to travel with the file
@@ -416,6 +427,8 @@ class Inspector:
             # files from before 1.2 have none of these three
             fault_test=state["config"].get("fault_test", False),
             fault_level=state["config"].get("fault_level", 1000.0),
+            # files from before 2.0.1 latch: keep what they did when they were fitted
+            recovery_test=state["config"].get("recovery_test", False),
         )
         inspector = cls(config, device=device, pretrained=state["pretrained"])
         if state["backbone"] is not None:

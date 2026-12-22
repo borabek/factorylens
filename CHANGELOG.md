@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.0.1 (2026-12-22)
+
+Corrections from a check of every document before submission, and the recovery test in the inspector.
+
+- `factorylens fit --fault-test` now uses the recovery test as well (`conformal.SensorGate`): a flagged sensor comes back once it looks repaired, with its own bound on false recoveries. `--latch` keeps the old behaviour, and model files fitted before 2.0.1 keep latching. `GET /status` says which test is running for each sensor.
+- The README said reliability fusion beats late fusion significantly on blur and JPEG; those were uncorrected tests, and after Holm's correction no single corruption's difference survives. The evidence is the pooled comparison (+0.025, p = 0.014), as the report says. `docs/results.md` now gives the Holm-corrected result next to the raw one.
+- The report's conclusion said two hypotheses were refuted; one was (H2), and three pre-set bars were missed. A stale sentence about uncorrected tests in an earlier paper is reworded.
+- Early fusion on clean data is 0.909 everywhere (it was 0.910 in some places; both are 0.9095 before rounding).
+- The paper's abstract mentions the Eyecandies replication, the guarantee check says that the excess over the bound is not significant, and a missing space ("0.873and") is fixed.
+- README lists Eyecandies under data; the inference notes, architecture notes and model card describe the recovery test.
+
 ## 2.0.0 (2026-12-22)
 
 - The guarantees of report Section 4.5 are in the package (`factorylens.guarantees`) and checked by simulation in `tests/test_guarantees.py`; `scripts/health_theory.py` and `scripts/exchangeability_shift.py` use them, with unchanged outputs.

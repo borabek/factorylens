@@ -323,7 +323,7 @@ A score needs a threshold before it can stop a line. `src/factorylens/conformal.
 ![alarm rate vs target; vs calibration size; with one sensor broken](figures/conformal.png)
 
 - On clean data the promise holds on average for RGB and both fusions. FPFH runs over at alpha = 0.1 (0.147, about two standard errors above the target over 10 categories): its normal test parts look less like the validation parts than they should, which is the kind of shift the guarantee does not cover. The fused scores use validation statistics for their z-scores, so for them calibration and test are only approximately exchangeable.
-- With the 29 validation parts a category has, a target of 10% means a false alarm rate anywhere between 3% and 20% for a given calibration set (5-95%, Beta distribution). Cutting the RGB calibration set to 5 parts at alpha = 0.2 gives 0%-45% in practice, 20 parts 5%-32%. Keeping a 5% target within 2 points, 9 times out of 10, takes 32 normal parts.
+- With 29 validation parts (the median category), a target of 10% means a false alarm rate anywhere between 3% and 20% for a given calibration set (5-95%, Beta distribution). Cutting the RGB calibration set to 5 parts at alpha = 0.2 gives 0%-45% in practice, 20 parts 5%-32%. Keeping a 5% target within 2 points on either side, 9 times out of 10, takes 305 normal parts.
 
 Thresholds from the clean validation parts, test parts corrupted, alpha = 0.1, all corruptions and severities:
 

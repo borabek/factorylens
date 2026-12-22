@@ -58,7 +58,7 @@ Project page: [borabek.github.io/factorylens](https://borabek.github.io/factoryl
 
 ![A growing camera fault: the test pair switches the camera off at once, late fusion's scores climb with the severity](docs/figures/drift_stream.png)
 
-**From scores to alarms** ([src/factorylens/conformal.py](src/factorylens/conformal.py), split-conformal thresholds from the validation normals): on clean data the false alarm rate matches the target (9% for a 10% target). But with only 22–42 normal parts per category, a single calibration set can land anywhere between 3% and 20%. And with thresholds set on clean parts, a corrupted RGB camera makes late fusion alarm on 94% of normal parts, while reliability fusion stays at 19% and still catches as many defects as the healthy sensor.
+**From scores to alarms** ([src/factorylens/conformal.py](src/factorylens/conformal.py), split-conformal thresholds from the validation normals): on clean data the false alarm rate matches the target (9% for a 10% target). But with about 30 normal parts per category, a single calibration set can land anywhere between 3% and 20%. And with thresholds set on clean parts, a corrupted RGB camera makes late fusion alarm on 94% of normal parts, while reliability fusion stays at 19% and still catches as many defects as the healthy sensor.
 
 **Cost on a CPU** ([docs/latency.md](docs/latency.md)): about 150 ms per part on a laptop CPU, peak 1.5 GB, with the 3D features (FPFH) the largest stage. Threads and the GPU change little. Keeping 1% of the training patches in the memory banks instead of 10% cuts the search from 38 to 5 ms with the same mean AUROC (0.878 vs 0.876), and `factorylens fit --coreset-ratio` exposes it. Laptop numbers, not edge hardware.
 

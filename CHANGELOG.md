@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.2 (2026-12-22)
+
+Corrections to the paper and report. No experiment or result file changes.
+
+- Keeping a 5% false alarm target within two points on either side, nine times out of ten, takes 305 normal parts, not 32. `conformal.min_calibration` only checked the upper side, and stopped at a calibration size where the threshold happens to be strict; it now checks both sides, and the test simulates calibration sets.
+- The 3% to 20% range of the false alarm rate is for the median category (29 validation parts), not for all sizes from 22 to 42.
+- The paper's abstract states the condition for the 1/(n+1) guarantee, equalising the lighting changes mean AUROC by less than 0.01 (early fusion by 0.0065, so "at most 0.006" was wrong), and arXiv references print their identifiers.
+
 ## 2.0.1 (2026-12-22)
 
 Corrections from a check of every document before submission, and the recovery test in the inspector.

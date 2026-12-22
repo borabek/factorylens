@@ -41,12 +41,17 @@ def test_more_calibration_parts_tighten_the_rate():
 
 
 def test_min_calibration():
+    def share_within(n):
+        """Share of simulated calibration sets whose false alarm rate is 3% to 7%."""
+        rng = np.random.default_rng(0)
+        k = conformal.rank(n, 0.05)
+        rate = 1 - np.sort(rng.random((20_000, n)), axis=1)[:, n - k]
+        return np.mean(np.abs(rate - 0.05) <= 0.02)
+
     n = conformal.min_calibration(0.05, 0.02, confidence=0.9)
-    assert conformal.false_alarm_quantiles(n, 0.05, [0.9])[0] <= 0.07
-    assert (
-        conformal.false_alarm_quantiles(n - 1, 0.05, [0.9])[0] > 0.07
-        or conformal.rank(n - 1, 0.05) < 1
-    )
+    assert n == 305
+    assert share_within(n) == pytest.approx(0.9, abs=0.01)
+    assert share_within(32) < 0.5
     with pytest.raises(ValueError):
         conformal.min_calibration(0.05, -0.05)
 

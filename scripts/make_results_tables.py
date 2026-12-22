@@ -1174,12 +1174,13 @@ def conformal_section() -> list[str]:
         "the validation parts than they should, which is the kind of shift the guarantee "
         "does not cover. The fused scores use validation statistics for their z-scores, so "
         "for them calibration and test are only approximately exchangeable.",
-        f"- With the {n_val} validation parts a category has, a target of 10% means a false "
+        f"- With {n_val} validation parts (the median category), a target of 10% means a false "
         f"alarm rate anywhere between {lo:.0%} and {hi:.0%} for a given calibration set "
         "(5-95%, Beta distribution). Cutting the RGB calibration set to 5 parts at "
         f"alpha = 0.2 gives {q.loc[5, 0.05]:.0%}-{q.loc[5, 0.95]:.0%} in practice, 20 parts "
-        f"{q.loc[20, 0.05]:.0%}-{q.loc[20, 0.95]:.0%}. Keeping a 5% target within 2 points, "
-        f"9 times out of 10, takes {conformal.min_calibration(0.05, 0.02)} normal parts.",
+        f"{q.loc[20, 0.05]:.0%}-{q.loc[20, 0.95]:.0%}. Keeping a 5% target within 2 points "
+        f"on either side, 9 times out of 10, takes {conformal.min_calibration(0.05, 0.02)} "
+        "normal parts.",
         "",
         "Thresholds from the clean validation parts, test parts corrupted, alpha = 0.1, "
         "all corruptions and severities:",

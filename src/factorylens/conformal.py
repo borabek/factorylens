@@ -82,12 +82,16 @@ def alarm_rate_range(n: int, alpha: float, m: int, level: float = 0.99) -> tuple
 
 
 def min_calibration(alpha: float, tolerance: float, confidence: float = 0.9) -> int:
-    """Smallest n for which the false alarm rate stays below alpha + tolerance
-    with the given probability over calibration sets."""
+    """Smallest n for which the false alarm rate lands within tolerance of alpha,
+    on either side, with the given probability over calibration sets."""
+    if tolerance <= 0:
+        raise ValueError(f"tolerance must be positive, got {tolerance}")
     for n in range(1, 100_000):
-        if rank(n, alpha) >= 1 and false_alarm_quantiles(n, alpha, [confidence])[0] <= (
-            alpha + tolerance
-        ):
+        k = rank(n, alpha)
+        if k < 1:
+            continue
+        rate = stats.beta(k, n + 1 - k)
+        if rate.cdf(alpha + tolerance) - rate.cdf(alpha - tolerance) >= confidence:
             return n
     raise ValueError("no n below 100000 is enough")
 

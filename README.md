@@ -1,6 +1,6 @@
 # FactoryLens
 
-[![ci](https://github.com/borabek/factorylens/actions/workflows/ci.yml/badge.svg)](https://github.com/borabek/factorylens/actions/workflows/ci.yml) [![demo](https://img.shields.io/badge/demo-Hugging%20Face-yellow)](https://huggingface.co/spaces/bora2005/factorylens) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23764784.svg)](https://doi.org/10.5281/zenodo.23764784)
+[![ci](https://github.com/borabek/factorylens/actions/workflows/ci.yml/badge.svg)](https://github.com/borabek/factorylens/actions/workflows/ci.yml) [![demo](https://img.shields.io/badge/demo-Hugging%20Face-yellow)](https://huggingface.co/spaces/bora2005/factorylens) [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23764784.svg)](https://doi.org/10.5281/zenodo.23764784) [![paper](https://img.shields.io/badge/paper-10.5281%2Fzenodo.25547664-blue)](https://doi.org/10.5281/zenodo.25547664)
 
 Anomaly detection for industrial inspection using an RGB camera and a 3D sensor together, with a focus on what happens when one of the two sensors gets noisy or fails.
 
@@ -123,7 +123,7 @@ Download instructions are in [docs/data.md](docs/data.md). The code downloads pu
 
 ## Citing
 
-If you use the code or FactoryLens-C, please cite the release; GitHub's "Cite this repository" button gives the entry from [CITATION.cff](CITATION.cff). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
+For the paper, cite the preprint: B. I. Bayrakci, *When One Sensor Breaks: Reliability-Aware RGB + 3D Anomaly Detection, a Corruption Benchmark and Calibrated Alarms*, 2026, [doi:10.5281/zenodo.25547664](https://doi.org/10.5281/zenodo.25547664). If you use the code or FactoryLens-C, please cite the release; GitHub's "Cite this repository" button gives the entry from [CITATION.cff](CITATION.cff). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

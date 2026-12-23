@@ -14,7 +14,7 @@
 \input{generated/numbers}
 
 \title{When One Sensor Breaks:\\Reliability-Aware RGB + 3D Anomaly Detection,\\a Corruption Benchmark and Calibrated Alarms}
-\author{Bora Ilban Bayrakci\\University of Essex\\{\small\url{https://github.com/borabek/factorylens}}}
+\author{Bora Ilban Bayrakci\\University of Essex\\{\small \href{mailto:bb24661@essex.ac.uk}{\texttt{bb24661@essex.ac.uk}}\quad ORCID \href{https://orcid.org/0009-0006-1059-4019}{0009-0006-1059-4019}}\\{\small\url{https://github.com/borabek/factorylens}\quad Preprint, \href{https://doi.org/10.5281/zenodo.25547664}{doi:10.5281/zenodo.25547664}}}
 \date{}
 
 \begin{document}
@@ -37,7 +37,7 @@ This paper studies that situation with memory-bank detectors in the style of Pat
 \item Split-conformal alarm thresholds, with an account of how many normal parts a calibrated false alarm rate needs and of what a broken sensor does to it (Section~\ref{sec:alarms}).
 \item Two dataset pitfalls: a lighting difference between normal and defective MVTec 3D-AD test images, and time confounds in a multimodal manufacturing dataset (Section~\ref{sec:pitfalls}).
 \end{itemize}
-All numbers come from result files that record their configuration and code version, and every table in this paper is generated from them.
+All numbers and tables are generated from result files that record their configuration and code version.
 
 \begin{figure*}[t]
 \centering
@@ -183,7 +183,7 @@ The main results are on one benchmark with ten object categories and a single ru
 
 A fusion that is better on average can be worse than a single sensor when the other sensor degrades, and a threshold set on clean parts can turn a noisy camera into a stopped line. A simple label-free signal, how much of each anomaly map has lifted compared with normal parts, judged over recent parts, keeps the benefit of fusion on clean data and most of the healthy sensor's performance when one sensor breaks. Replacing the hand-set window with a sequential test reacts faster and gives a stated bound on false switch-offs, under an exchangeability assumption that one category breaks, and the same test with its null reversed lets a repaired sensor back in with a bound of its own. Three directions follow. The reliability signal needs only anomaly maps, so it should carry over to fusion models that keep a separate map per sensor \citep{wang2023m3dm}, where the question is whether their features degrade as visibly. For detectors whose maps depend on both sensors, a switching rule with a bound built on the common-scale comparison, and one that also works for weak faults, is open. Real sensor faults should replace synthetic ones once paired data with logged faults exists. And recalibrating on a few confirmed-good parts repaired a shift between validation and test parts here but not a broken sensor, so it needs a rule for telling the two apart before it can run continuously on a line.
 
-\paragraph{Code and data.} Code, configuration, seeds, result files and the scripts that generate every table are at the URL above (MIT licence) and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. FactoryLens-C is distributed as code; fitted models and the demo's images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
+\paragraph{Code and data.} Code, configuration, seeds, result files and the scripts that generate every table are at the URL above (MIT licence) and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784} (software). FactoryLens-C is distributed as code; fitted models and the demo's images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
 
 \paragraph{Acknowledgements.} Parts of the time-series and explainability analysis of the Future Factories data grew out of online courses taken while this project was carried out.
 

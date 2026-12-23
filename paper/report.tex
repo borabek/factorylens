@@ -26,7 +26,7 @@
 
 \title{\textbf{When One Sensor Breaks}\\[4pt]
 \large Reliability-Aware RGB + 3D Anomaly Detection, a Corruption Benchmark\\and Calibrated Alarms\\[6pt]
-\normalsize Technical Report, FactoryLens v2.0.3}
+\normalsize Technical Report, FactoryLens v2.0.4}
 \author{Bora Ilban Bayrakci\\
 BSc Artificial Intelligence, University of Essex\\
 {\small \href{mailto:bb24661@essex.ac.uk}{\texttt{bb24661@essex.ac.uk}}\quad ORCID \href{https://orcid.org/0009-0006-1059-4019}{0009-0006-1059-4019}}\\
@@ -445,7 +445,7 @@ The refuted H2 is the most informative. I expected a single sensor to catch up w
 \item \emph{Weight-aware calibration.} Calibrating each part against validation parts fused with that part's own sensor weights raised the false alarm rate under a corrupted camera from 18.5\% to 20.6\%. The excess comes from occlusion and FPFH's own shift, not from the weights.
 \item \emph{Confirmed parts under a fault} (C2). Five confirmed-good parts fix a shift between validation and test parts but not a broken sensor: both rates fell significantly ($p=\recalFalseP$ and $\recalCaughtP$), which is what a higher threshold does. They move along the trade-off rather than improve it.
 \item \emph{Predicting early-fusion failure} from the coverage gap (Section~4.2): a strong signal on one category and the opposite sign on another.
-\item \emph{CFM under faults} (C3): the clean reproduction on one category missed its bar on the available laptop, so the fault runs were not carried out then. They were run later on Kaggle GPUs, under a separate pre-registration; see \emph{A learned detector} above.
+\item \emph{CFM under faults} (C3): the clean reproduction on one category missed its bar on the available laptop, so the fault runs were not carried out then. They were run later on Kaggle GPUs, under a separate pre-registration; see Section~\ref{sec:cfm}.
 \end{itemize}
 
 %=====================================================================
@@ -458,7 +458,7 @@ The refuted H2 is the most informative. I expected a single sensor to catch up w
 
 \textbf{Statistical conclusion.} Cross-category tests have only ten units, so they have little power. Per-corruption tests are Holm-corrected in this report, and most raw per-corruption differences do not survive, so the conclusions rest on the pooled comparisons. Those were chosen after the main experiments but before this re-analysis; versions of this project before the report quoted uncorrected per-corruption tests, and the report supersedes those statements. Tests on the alarm and sequential experiments (Sections~\ref{sec:sequential} and~\ref{sec:alarms}) are uncorrected. The conformal guarantee depends on exchangeability, which is shown to fail in places.
 
-\textbf{External.} The main results are on one benchmark with ten object categories, captured in a laboratory; a second, synthetic one (Section~\ref{sec:eyecandies}) replicates the fragility of early fusion and the alarm-rate benefit at one severity, but not the ranking gain, and uses only 50 test parts per class. With a DINO backbone the gain of reliability fusion over late fusion shrinks and loses significance (Section~\ref{sec:backbone}), so its size is specific to the backbone. The detectors are training-free memory banks; whether the reliability signal carries over to learned fusion models is an open question, not a claim. Timings come from a laptop, not from industrial hardware.
+\textbf{External.} The main results are on one benchmark with ten object categories, captured in a laboratory; a second, synthetic one (Section~\ref{sec:eyecandies}) replicates the fragility of early fusion and the alarm-rate benefit at one severity, but not the ranking gain, and uses only 50 test parts per class. With a DINO backbone the gain of reliability fusion over late fusion shrinks and loses significance (Section~\ref{sec:backbone}), so its size is specific to the backbone. The fusion results are for training-free memory banks. On one learned detector the health signal notices most faults and, on a common scale, names the broken sensor (Section~\ref{sec:cfm}); whether reliability fusion improves a learned fusion model was not tested. Timings come from a laptop, not from industrial hardware.
 
 %=====================================================================
 \section{Discussion and open questions}
@@ -485,7 +485,7 @@ A fusion that is better on average can be worse than a single sensor when the ot
 \addcontentsline{toc}{section}{Reproducibility and artefacts}
 
 \begin{sloppypar}
-Code, configuration, seeds, result files and the scripts that generate every table are at \url{https://github.com/borabek/factorylens}\linebreak[0] (MIT licence), released as v2.0.3 and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. The short paper is archived separately at \href{https://doi.org/10.5281/zenodo.25547664}{doi:10.5281/zenodo.25547664}. The package installs with \texttt{uv} and exposes \texttt{factorylens fit}, \texttt{inspect}, \texttt{serve} and \texttt{demo}; an HTTP API and a model card are included. FactoryLens-C is distributed as code. Fitted models and demo images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
+Code, configuration, seeds, result files and the scripts that generate every table are at \url{https://github.com/borabek/factorylens}\linebreak[0] (MIT licence), released as v2.0.4 and archived at \href{https://doi.org/10.5281/zenodo.23764784}{doi:10.5281/zenodo.23764784}. The short paper is archived separately at \href{https://doi.org/10.5281/zenodo.25547664}{doi:10.5281/zenodo.25547664}. The package installs with \texttt{uv} and exposes \texttt{factorylens fit}, \texttt{inspect}, \texttt{serve} and \texttt{demo}; an HTTP API and a model card are included. FactoryLens-C is distributed as code. Fitted models and demo images derive from MVTec 3D-AD and are shared, where at all, under its CC BY-NC-SA 4.0 licence. A precomputed demo is at \url{https://huggingface.co/spaces/bora2005/factorylens}.
 \end{sloppypar}
 
 \section*{Acknowledgements}

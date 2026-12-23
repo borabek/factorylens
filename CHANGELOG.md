@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.3 (2026-12-23)
+
+- The paper has its own archive record as a preprint, doi:10.5281/zenodo.25547664. The paper, README, project page and `CITATION.cff` link to it; 10.5281/zenodo.23764784 stays the DOI of the software.
+- Author details: contact email and ORCID iD, and the family name is given as Bayrakci everywhere.
+
 ## 2.0.2 (2026-12-22)
 
 Corrections to the paper and report. No experiment or result file changes.

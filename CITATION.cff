@@ -2,11 +2,13 @@ cff-version: 1.2.0
 message: "If you use this code or FactoryLens-C, please cite it as below."
 title: "FactoryLens: reliability-aware RGB + 3D anomaly detection, a corruption benchmark and calibrated alarms"
 authors:
-  - family-names: "Ilban Bayrakci"
-    given-names: "Bora"
+  - family-names: "Bayrakci"
+    given-names: "Bora Ilban"
+    email: "bb24661@essex.ac.uk"
     affiliation: "University of Essex"
-version: 2.0.2
-date-released: 2026-12-22
+    orcid: "https://orcid.org/0009-0006-1059-4019"
+version: 2.0.3
+date-released: 2026-12-23
 license: MIT
 repository-code: "https://github.com/borabek/factorylens"
 doi: 10.5281/zenodo.23764784
@@ -17,3 +19,13 @@ keywords:
   - robustness
   - conformal prediction
   - MVTec 3D-AD
+references:
+  - type: article
+    title: "When One Sensor Breaks: Reliability-Aware RGB + 3D Anomaly Detection, a Corruption Benchmark and Calibrated Alarms"
+    authors:
+      - family-names: "Bayrakci"
+        given-names: "Bora Ilban"
+        orcid: "https://orcid.org/0009-0006-1059-4019"
+    year: 2026
+    doi: 10.5281/zenodo.25547664
+    notes: "Preprint"

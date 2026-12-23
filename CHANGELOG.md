@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.4 (2026-12-23)
+
+Wording only. The paper, the experiments and the result files are unchanged.
+
+- The report's threats to validity still called the health signal on learned detectors an open question; it now says what the crossmodal test showed and what was not tested. One cross-reference is fixed.
+- The README describes the 990 data-efficiency runs exactly, and `docs/results.md` states the 0.01 margin behind its counts of corruptions below the healthy sensor.
+
 ## 2.0.3 (2026-12-23)
 
 - The paper has its own archive record as a preprint, doi:10.5281/zenodo.25547664. The paper, README, project page and `CITATION.cff` link to it; 10.5281/zenodo.23764784 stays the DOI of the software.

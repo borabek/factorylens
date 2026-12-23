@@ -745,8 +745,8 @@ def robustness_section() -> list[str]:
         f"{by[('xyz', 'late')]:.3f}) and loses a whole missing sensor without cost: a dead "
         "sensor gives every image the same score, so the sum is ranked by the other one. "
         "A *noisy* sensor is different. Its scores vary from image to image without meaning "
-        f"anything, and late fusion still falls below the healthy sensor on {below['late']} "
-        "corruptions, mostly on the RGB side.",
+        f"anything, and late fusion still falls more than 0.01 below the healthy sensor on "
+        f"{below['late']} corruptions, all of them on the RGB side.",
         "- That gap, between what late fusion gets and what switching off the broken sensor "
         "would get, is what reliability fusion (`src/factorylens/fusion.py`) is for. It reads "
         "each sensor's health from the background level of its anomaly map (and, for 3D, the "
@@ -755,8 +755,8 @@ def robustness_section() -> list[str]:
         f"Clean: {clean['reliable_window']:.3f} (late fusion {clean['late']:.3f}). RGB "
         f"corrupted: {by[('rgb', 'reliable_window')]:.3f} against late fusion's "
         f"{by[('rgb', 'late')]:.3f} and FPFH alone at {clean['fpfh']:.3f}. 3D corrupted: "
-        f"{by[('xyz', 'reliable_window')]:.3f}. It is below the healthy sensor on "
-        f"{below['reliable_window']} of {len(table)} corruptions.",
+        f"{by[('xyz', 'reliable_window')]:.3f}. It is more than 0.01 below the "
+        f"healthy sensor on {below['reliable_window']} of {len(table)} corruptions.",
         f"- Judging each image on its own instead fails on occlusion "
         f"({per_image['occlusion']:.3f}, worse than late fusion's "
         f"{table.loc['occlusion (RGB)', 'late fusion']:.3f}): a grey square crosses the "
